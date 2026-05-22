@@ -1,0 +1,180 @@
+using Allure.Net.Commons;
+using FlaUI.Core;
+using FlaUI.Core.AutomationElements;
+using NUnit.Framework;
+using RW.Desktop.E2E.Infrastructure;
+using RW.Desktop.E2E.PageObjects.Internal;
+using System.Drawing.Imaging;
+
+namespace RW.Desktop.E2E.Tests;
+
+/// <summary>
+/// Per-test Read&amp;Write lifecycle:
+/// 1) inject license fixture, 2) launch RW, 3) validate toolbar,
+/// 4) close app + remove injected fixture on teardown, 5) attach Allure evidence.
+/// </summary>
+public abstract class RwSharedReadAndWriteTestBase : RwTestBase
+{
+    private RwLicenseFixtureSession? _licenseFixtureSession;
+    private RwLicenseFixtureSession? _settingsFixtureSession;
+    private Application? _readAndWriteApp;
+
+    [SetUp]
+    public void SetUpReadAndWritePerTest()
+    {
+        var fixturePath = RwConfiguration.ReadAndWriteLicenseFixturePath;
+        var targetPath = RwConfiguration.ReadAndWriteUserLicensePath;
+
+        if (string.IsNullOrWhiteSpace(fixturePath) || string.IsNullOrWhiteSpace(targetPath))
+        {
+            Assert.Ignore(
+                "License fixture paths are not configured. Set RW_E2E_LICENSE_FIXTURE_PATH and RW_E2E_RW_USER_LICENSE_PATH.");
+        }
+
+        if (!File.Exists(fixturePath))
+        {
+            Assert.Ignore($"License fixture file was not found: {fixturePath}");
+        }
+
+        _licenseFixtureSession = RwLicenseFixtureSession.Inject(fixturePath, targetPath);
+        var injectedExists = File.Exists(targetPath);
+        TestContext.Progress.WriteLine(
+            $"[RW_E2E] License injected. Source='{fixturePath}' Target='{targetPath}' TargetExists={injectedExists}");
+        AttachText("License Fixture Mapping", $"Source: {fixturePath}{Environment.NewLine}Target: {targetPath}");
+
+        var settingsFixturePath = RwConfiguration.ReadAndWriteSettingsFixturePath;
+        var settingsTargetPath = RwConfiguration.ReadAndWriteUserSettingsPath;
+        if (File.Exists(settingsFixturePath))
+        {
+            _settingsFixtureSession = RwLicenseFixtureSession.Inject(settingsFixturePath, settingsTargetPath);
+            AttachText("Settings Fixture Mapping", $"Source: {settingsFixturePath}{Environment.NewLine}Target: {settingsTargetPath}");
+        }
+
+        // Ensure RW starts with the just-injected state.
+        RwProcessLookup.KillIfRunning(RwConfiguration.ReadAndWriteProcessName);
+        System.Threading.Thread.Sleep(1000); // Allow time for process cleanup and file handle release
+
+        if (string.IsNullOrWhiteSpace(RwConfiguration.ReadAndWriteExecutablePath))
+        {
+            Assert.Ignore(
+                "RW_E2E_RW_EXECUTABLE is not set and default Read&Write executable path was not found.");
+        }
+
+        _readAndWriteApp = Apps.LaunchReadAndWrite();
+
+        var window = RwWindowResolver.GetInteractiveWindow(_readAndWriteApp, Apps.Automation, RwConfiguration.DefaultUiTimeout);
+        var toolbar = new ReadWriteToolbar(window);
+        var toolbarVisible = toolbar.WaitUntilVisible();
+        string windowTitle;
+        try { windowTitle = window.Title; } catch { windowTitle = "<unavailable>"; }
+        TestContext.Progress.WriteLine(
+            $"[RW_E2E] Toolbar wait result={toolbarVisible} WindowTitle='{windowTitle}' Bounds={window.BoundingRectangle}");
+        Assert.That(toolbarVisible, Is.True, "Read&Write toolbar did not become visible.");
+
+        var dictionaryButtonReady = toolbar.TryGetDictionaryButton(TimeSpan.FromSeconds(2)) is not null;
+        TestContext.Progress.WriteLine($"[RW_E2E] Dictionary button visible={dictionaryButtonReady}");
+
+        AttachWindowScreenshot(window, "Read&Write Toolbar State");
+    }
+
+    [TearDown]
+    public void TearDownReadAndWritePerTest()
+    {
+        try
+        {
+            if (_readAndWriteApp is not null && !_readAndWriteApp.HasExited)
+            {
+                TestContext.WriteLine("[RW_E2E] Closing Read&Write application...");
+                _readAndWriteApp.Close();
+                
+                // Wait briefly for graceful exit
+                System.Threading.Thread.Sleep(2000);
+                
+                // Force kill if still running
+                if (!_readAndWriteApp.HasExited)
+                {
+                    TestContext.WriteLine("[RW_E2E] Process didn't exit gracefully, force killing...");
+                    _readAndWriteApp.Kill();
+                    System.Threading.Thread.Sleep(1000);
+                }
+                
+                TestContext.WriteLine("[RW_E2E] Read&Write closed successfully");
+            }
+        }
+        catch (Exception ex)
+        {
+            TestContext.WriteLine($"[RW_E2E] Error during cleanup: {ex.Message}");
+            // Best-effort close; try force kill as last resort
+            try
+            {
+                if (_readAndWriteApp is not null && !_readAndWriteApp.HasExited)
+                {
+                    _readAndWriteApp.Kill();
+                }
+            }
+            catch { }
+        }
+        finally
+        {
+            _readAndWriteApp = null;
+        }
+
+        _licenseFixtureSession?.Dispose();
+        _licenseFixtureSession = null;
+
+        _settingsFixtureSession?.Dispose();
+        _settingsFixtureSession = null;
+    }
+
+    /// <summary>Read&amp;Write process launched for the current test.</summary>
+    protected Application SharedReadAndWriteApp =>
+        _readAndWriteApp ?? throw new InvalidOperationException("Read&Write app was not initialized for this test.");
+
+    /// <summary>Resolve the main R&amp;W window using this test run's <see cref="RwTestBase.Apps"/> automation.</summary>
+    protected Window GetReadAndWriteWindow() =>
+        RwWindowResolver.GetInteractiveWindow(SharedReadAndWriteApp, Apps.Automation, RwConfiguration.DefaultUiTimeout);
+
+    /// <summary>Toolbar on the shared R&amp;W window (re-waits for visibility with the current automation).</summary>
+    protected ReadWriteToolbar GetReadAndWriteToolbar()
+    {
+        var window = GetReadAndWriteWindow();
+        var toolbar = new ReadWriteToolbar(window);
+        Assert.That(toolbar.WaitUntilVisible(), Is.True);
+        return toolbar;
+    }
+
+    private static void AttachText(string name, string content)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"rw-e2e-{Guid.NewGuid():N}.txt");
+        File.WriteAllText(path, content);
+        TryAddAttachment(name, "text/plain", path);
+    }
+
+    private static void AttachWindowScreenshot(Window window, string name)
+    {
+        try
+        {
+            using var bitmap = window.Capture();
+            var path = Path.Combine(Path.GetTempPath(), $"rw-e2e-{Guid.NewGuid():N}.png");
+            bitmap.Save(path, ImageFormat.Png);
+            TryAddAttachment(name, "image/png", path);
+        }
+        catch (Exception ex)
+        {
+            TestContext.WriteLine($"[RW_E2E] Screenshot capture failed for '{name}': {ex.Message}");
+        }
+    }
+
+    private static void TryAddAttachment(string name, string mimeType, string path)
+    {
+        try
+        {
+            AllureApi.AddAttachment(name, mimeType, path);
+        }
+        catch (Exception ex)
+        {
+            TestContext.WriteLine($"[Allure] Could not add attachment '{name}': {ex.Message}");
+        }
+    }
+
+}

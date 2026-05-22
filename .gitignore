@@ -1,0 +1,18 @@
+# .NET build artifacts
+bin/
+obj/
+
+# Distribution / build drop (local RW build output)
+dist/
+
+# Allure Report (generated; publish allure-results/ as a pipeline artifact for Azure DevOps Allure tab)
+allure-results/
+allure-report/
+installers/
+
+# AiEyes / FlaUI screenshot output (local manual verification; dotnet test cwd)
+**/images/
+TestResults/
+install_log.txt
+rwwlog.txt
+setup.zip

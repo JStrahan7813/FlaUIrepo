@@ -1,0 +1,32 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": ".NET Core Launch (Test)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "dotnet",
+      "args": [
+        "test",
+        "${workspaceFolder}/tests/RW.Desktop.E2E/RW.Desktop.E2E.csproj",
+        "--filter",
+        "FullyQualifiedName~${selectedText}",
+        "--no-build"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "stopAtEntry": false,
+      "env": {
+        "RW_E2E_LICENSE_FIXTURE_PATH": "${workspaceFolder}/tests/RW.Desktop.E2E/data/license-fixtures/Licence_Files/DQ43VUK9_WP_UK_Single_Perpetual_New.licence",
+        "RW_E2E_RW_PRODUCT_CODE": "7QFZ9AUY",
+        "RW_E2E_UI_TIMEOUT_SEC": "60"
+      }
+    },
+    {
+      "name": ".NET Core Attach",
+      "type": "coreclr",
+      "request": "attach"
+    }
+  ]
+}

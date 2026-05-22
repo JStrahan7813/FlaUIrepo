@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Optional: add RW_E2E_RW_EXECUTABLE with full path to ReadAndWrite.exe if tests should launch R&amp;W.
+     Run with: dotnet test [project] -s RW.Desktop.E2E.runsettings 
+     
+     For CI/CD: Set RW_E2E_LICENSE_FIXTURE_PATH as a pipeline environment variable instead of hardcoding here.
+     Local development: Run .\licenceLocalRepo.ps1 before tests to set the path.
+-->
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <!-- License fixture path - set via pipeline variable in CI, or via script locally -->
+      <!-- <RW_E2E_LICENSE_FIXTURE_PATH>path/to/license.licence</RW_E2E_LICENSE_FIXTURE_PATH> -->
+      
+      <!-- Registry-key-only mode: write ProductCode during one-time setup before R&W starts -->
+      <RW_E2E_RW_PRODUCT_CODE>7QFZ9AUY</RW_E2E_RW_PRODUCT_CODE>
+      <RW_E2E_UI_TIMEOUT_SEC>60</RW_E2E_UI_TIMEOUT_SEC>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

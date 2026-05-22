@@ -1,0 +1,754 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ApplicationSettings xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<ShowDebugWindow>false</ShowDebugWindow>
+	<StartUpWizardHasRun>true</StartUpWizardHasRun>
+	<ApplicationTitle>Read&amp;Write</ApplicationTitle>
+	<UserAppDataFolderPath/>
+	<AutoCheckForUpdates>true</AutoCheckForUpdates>  	
+	<SpeechInput>
+		<LanguageId>0</LanguageId>
+		<IsFirstTime>true</IsFirstTime>
+		<AlterFontName>Comic Sans MS</AlterFontName>
+		<AlterFontSize>12</AlterFontSize>
+		<AlterForeColor/>
+		<AlterBackColor/>
+		<AltFollowCursor>false</AltFollowCursor>
+		<AltColCombineIndex>0</AltColCombineIndex>
+		<AltWidth>140</AltWidth>
+		<AltHeight>170</AltHeight>
+		<AltTop>55</AltTop>
+		<AltLeft>440</AltLeft>
+		<TextControlFontName>Comic Sans MS</TextControlFontName>
+		<TextControlFontSize>12</TextControlFontSize>
+		<TextControlForeColor/>
+		<TextControlBackColor/>
+		<TextContColCombineIndex>0</TextContColCombineIndex>
+		<sVoice>Microsoft Mary</sVoice>
+		<iPitch>40</iPitch>
+		<iSpeed>30</iSpeed>
+		<iVol>90</iVol>
+		<iWordPause>0</iWordPause>
+	</SpeechInput>
+	<Prediction>
+		<SpeakPredictionOnMouseHover>true</SpeakPredictionOnMouseHover> 
+		<winDisableOptions>false</winDisableOptions> 
+		<winFormTitle /> 
+		<winFollowCursor>false</winFollowCursor> 
+		<InsertOnWordClick>true</InsertOnWordClick> 
+		<SpeakOnWordClick>false</SpeakOnWordClick> 
+		<winInsertSpaceAfterPred>true</winInsertSpaceAfterPred> 
+		<winRowNumbers>12</winRowNumbers> 
+		<winColumnNumbers>1</winColumnNumbers> 
+		<winTopPos>8385</winTopPos> 
+		<winLeftPos>4005</winLeftPos> 
+		<optUseAdvanced>false</optUseAdvanced> 
+		<optFontName>Comic Sans MS</optFontName> 
+		<optFontSize>12</optFontSize> 
+		<optFontItalic>false</optFontItalic> 
+		<optFontBold>false</optFontBold> 
+		<optBackColour>Blue</optBackColour> 
+		<optForeColour>Yellow</optForeColour> 
+		<optHighLightColour>Red</optHighLightColour> 
+		<optEnableAdvancedOptions>true</optEnableAdvancedOptions> 
+		<optSpeechHiForeColor>White</optSpeechHiForeColor> 
+		<optSpeechHiBackColor>Black</optSpeechHiBackColor> 
+		<DisplayAlphabetic>false</DisplayAlphabetic> 
+		<AutoHeightAdjust>false</AutoHeightAdjust> 
+		<AutoLearnAsType>true</AutoLearnAsType> 
+		<optFollowCursor>false</optFollowCursor> 
+		<optDisplayHomIndicator>true</optDisplayHomIndicator> 
+		<optSpeakList>false</optSpeakList> 
+		<optSpeakListLoop>true</optSpeakListLoop> 
+		<PredictOneWordAhead>true</PredictOneWordAhead> 
+		<optInsertSpaceAfterPred>true</optInsertSpaceAfterPred> 
+		<optShowTrafficLights>true</optShowTrafficLights> 
+		<SpellCheckBeforeLearn>true</SpellCheckBeforeLearn> 
+		<optUsePhonetics>true</optUsePhonetics> 
+		<optDisplayDict>true</optDisplayDict> 
+		<optWaitBeforeStart>1000</optWaitBeforeStart> 
+		<optPauseTimeBetWords>2290</optPauseTimeBetWords> 
+		<optTransparency>1</optTransparency> 
+		<optGrammarLevel>1</optGrammarLevel> 
+		<optSearchUserOnlyPred>true</optSearchUserOnlyPred> 
+		<optShowAdvanOptions>false</optShowAdvanOptions> 
+		<UseSpellingForPredictions>true</UseSpellingForPredictions>
+		<PredictionFileItems sFilename="essentialenglish.prd" blnFileInUse="true" blnIsAdmin="true"/>
+		<PredictionFileItems sFilename="additionalenglish.prd" blnFileInUse="true" blnIsAdmin="true"/>
+		<PredictionFileItems sFilename="advancedenglish.prd" blnFileInUse="true" blnIsAdmin="true"/>
+		<PredictionFileItems sFilename="adult.prd" blnFileInUse="false" blnIsAdmin="true" /> 
+		<PredictionFileItems sFilename="appliedsciences.prd" blnFileInUse="false" blnIsAdmin="true" /> 
+		<PredictionFileItems sFilename="arts.prd" blnFileInUse="false" blnIsAdmin="true" /> 
+		<PredictionFileItems sFilename="basicwords.prd" blnFileInUse="true" blnIsAdmin="true" />
+		<PredictionFileItems sFilename="beliefs.prd" blnFileInUse="false" blnIsAdmin="true" /> 
+		<PredictionFileItems sFilename="books.prd" blnFileInUse="true" blnIsAdmin="true" /> 
+		<PredictionFileItems sFilename="children.prd" blnFileInUse="true" blnIsAdmin="true" /> 
+		<PredictionFileItems sFilename="commercial.prd" blnFileInUse="false" blnIsAdmin="true" />
+		<PredictionFileItems sFilename="commonenglish.prd" blnFileInUse="true" blnIsAdmin="true" />  
+		<PredictionFileItems sFilename="imaginative.prd" blnFileInUse="true" blnIsAdmin="true" />
+		<PredictionFileItems sFilename="intermediate.prd" blnFileInUse="false" blnIsAdmin="true" /> 
+		<PredictionFileItems sFilename="leisure.prd" blnFileInUse="true" blnIsAdmin="true" /> 
+		<PredictionFileItems sFilename="naturalsciences.prd" blnFileInUse="false" blnIsAdmin="true" /> 
+		<PredictionFileItems sFilename="periodicals.prd" blnFileInUse="false" blnIsAdmin="true" /> 
+		<PredictionFileItems sFilename="socialsciences.prd" blnFileInUse="false" blnIsAdmin="true" /> 
+		<PredictionFileItems sFilename="teenage.prd" blnFileInUse="true" blnIsAdmin="true" /> 
+		<PredictionFileItems sFilename="world.prd" blnFileInUse="false" blnIsAdmin="true" /> 
+	</Prediction>
+	<Calculator>
+		<UseScientific>false</UseScientific>
+		<SciShowAudit>False</SciShowAudit>
+		<SciNumberSystem>1</SciNumberSystem>
+		<SciTrigType>1</SciTrigType>
+		<SciForeColor>65535</SciForeColor>
+		<SciBackColor>16711680</SciBackColor>
+		<SciSpeechMouse>False</SciSpeechMouse>
+		<SciSpeechClick>False</SciSpeechClick>
+		<SciAudibleClick>False</SciAudibleClick>
+		<SciHeight>5475</SciHeight>
+		<SciWidth>8700</SciWidth>
+		<SciNumberColor/>
+		<SciOperatorColor/>
+		<SciFunctionColor/>
+		<SmpSize>1</SmpSize>
+		<SmpShowAudit>True</SmpShowAudit>
+		<SmpBackColor>16711680</SmpBackColor>
+		<SmpForeColor>65535</SmpForeColor>
+		<SmpFontName>Comic Sans MS</SmpFontName>
+		<SmpFontSize>12</SmpFontSize>
+		<SmpFontBold>False</SmpFontBold>
+		<SmpFontItalic>False</SmpFontItalic>
+		<SmpWidth>7155</SmpWidth>
+		<SmpSpeechMouse>False</SmpSpeechMouse>
+		<SmpSpeechClick>False</SmpSpeechClick>
+		<SmpAudibleClick>False</SmpAudibleClick>
+		<SmpSpeechConfirm>True</SmpSpeechConfirm>
+		<SmpDecimalPlaces>2</SmpDecimalPlaces>
+		<SmpNumberColor/>
+		<SmpOperatorColor/>
+	</Calculator>
+	<SpeechMaker>
+		<RunSilent>false</RunSilent>
+		<AudioFormat>MP3</AudioFormat>
+		<WMAOptions>Windows Media Audio 8 for Dial-up Modem (32 Kbps)</WMAOptions>
+		<MP3Options>128Kbps - Almost CD quality</MP3Options>
+		<DestinationFile/>
+		<Voice>US Ava - Vocalizer</Voice>
+		<VoiceType>1</VoiceType>
+		<Speed>0</Speed>
+		<Pitch>0</Pitch>
+		<Volume>100</Volume>
+	</SpeechMaker>
+	<DaisyReader>
+		<fontname>Arial</fontname>
+		<fontsize>14</fontsize>
+		<forecolor>Yellow</forecolor>
+		<backcolor>Blue</backcolor>
+		<alignment>left</alignment>
+		<style>Regular</style>
+	</DaisyReader>
+	<Spelling>
+		<SpellAsIType>false</SpellAsIType>
+		<mainAdminCustomDicFileName/>
+		<mainAutoCorrectFileName/>
+		<mainCacheFileName/>
+		<mainCustomDicFileName/>
+		<mainDicFileName/>
+		<mainMapFileName/>
+		<mainOverlapDicFileName/>
+		<mainUseOverlapDic>false</mainUseOverlapDic>
+		<optUseAdvanced>false</optUseAdvanced>
+		<optSpellLogFileName/>
+		<optCustomDicFileName/>
+		<optOverlapDicFileName/>
+		<optAllowMSWordRightClickSpell>true</optAllowMSWordRightClickSpell>
+		<optDoAutoCorrect>false</optDoAutoCorrect>
+		<optDoExtraLetter>true</optDoExtraLetter>
+		<optDoAnagrams>true</optDoAnagrams>
+		<optDoJoinedWords>true</optDoJoinedWords>
+		<optDoHyphenation>false</optDoHyphenation>
+		<optDoMissing>true</optDoMissing>
+		<optDoMapping>true</optDoMapping>
+		<optDoOneWrong>true</optDoOneWrong>
+		<optDoSoundex>true</optDoSoundex>
+		<optIgnoreAllCaps>false</optIgnoreAllCaps>
+		<optIgnoreCappedWords>false</optIgnoreCappedWords>
+		<optIgnoreDomainNames>false</optIgnoreDomainNames>
+		<optIgnoreMixedCase>false</optIgnoreMixedCase>
+		<optIgnoreMixedDigits>false</optIgnoreMixedDigits>
+		<optIgnoreNonAlpha>false</optIgnoreNonAlpha>
+		<optMapSetEnable>false</optMapSetEnable>
+		<optTightSoundex>true</optTightSoundex>
+		<optVocabMask>2</optVocabMask>
+		<optWordLenDiff>4</optWordLenDiff>
+		<HelperWidth>472</HelperWidth>
+		<HelperHeight>368</HelperHeight>
+		<HelperTop>0</HelperTop>
+		<HelperLeft>0</HelperLeft>
+		<HelperMoveToNextErr>true</HelperMoveToNextErr>
+		<OrderByContext>true</OrderByContext>
+		<RightClickMSWord>false</RightClickMSWord>
+		<SpeakSpellingOnHover>true</SpeakSpellingOnHover>
+	</Spelling>
+	<Homophones>
+		<Left>0</Left>
+		<Top>0</Top>
+		<Width>408</Width>
+		<Height>336</Height>
+		<BasicDatabase>false</BasicDatabase>
+		<DatabaseTable>US</DatabaseTable>
+		<MoveNext>true</MoveNext>
+		<HighlightColour>Blue</HighlightColour>
+		<StringIgnoreList/>
+		<IncludeConfusables>true</IncludeConfusables>
+	</Homophones>
+	<AppBar>
+		<FeatureHotKey sHotKey="Ctrl Alt Z" sFunction="Speak current" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="Z" />
+		<FeatureHotKey sHotKey="Ctrl Alt X" sFunction="Pause speech" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="X" />
+		<FeatureHotKey sHotKey="Ctrl Alt C" sFunction="Stop speech" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="C" />
+		<FeatureHotKey sHotKey="Ctrl Alt Q" sFunction="Rewind speech" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="Q" />
+		<FeatureHotKey sHotKey="Ctrl Alt W" sFunction="Fast forward speech" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="W" />
+		<FeatureHotKey sHotKey="Ctrl Alt P" sFunction="Prediction" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="P" />
+		<FeatureHotKey sHotKey="Ctrl Alt D" sFunction="Dictionary" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="D" />
+		<FeatureHotKey sHotKey="Ctrl Alt F" sFunction="Picture Dictionary" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="F" />
+		<FeatureHotKey sHotKey="Ctrl Alt V" sFunction="Check It" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="V" />
+		<FeatureHotKey sHotKey="Ctrl Alt B" sFunction="Spelling" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="B" />
+		<FeatureHotKey sHotKey="Ctrl Alt E" sFunction="Audio Maker" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="E" />
+		<FeatureHotKey sHotKey="Ctrl Alt S" sFunction="Scan text" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="S" />
+		<FeatureHotKey sHotKey="Ctrl Alt A" sFunction="PDF Reader" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="A" />
+		<FeatureHotKey sHotKey="Ctrl Alt K" sFunction="Keyboard access to Read&amp;Write" blnCtrl="true" blnAlt="true" blnShift="false" sKeyName="K" />
+		<Width>788</Width>
+		<DockType>1</DockType>
+		<AutoHide>false</AutoHide>
+		<Translucent>false</Translucent>
+		<SpellButton>true</SpellButton>
+		<PredictionButton>true</PredictionButton>
+		<DictionaryButton>true</DictionaryButton>
+		<WordWizardButton>true</WordWizardButton>
+		<HighlightHomophonesButton>true</HighlightHomophonesButton>
+		<DisplayHomophonesButton>true</DisplayHomophonesButton>
+		<UnHighlightHomophonesButton>true</UnHighlightHomophonesButton>
+		<CalculatorButton>true</CalculatorButton>
+		<RewindButton>true</RewindButton>
+		<PlayButton>true</PlayButton>
+		<PauseButton>true</PauseButton>
+		<FastForwardButton>true</FastForwardButton>
+		<StopButton>true</StopButton>
+		<ScanningButton>true</ScanningButton>
+		<FactFolderButton>true</FactFolderButton>
+		<MindMapperButton>true</MindMapperButton>
+		<FactFinderButton>true</FactFinderButton>
+		<HelpButton>true</HelpButton>
+		<WordWizardAsButton>false</WordWizardAsButton>
+		<ToolBarChangeNotification>true</ToolBarChangeNotification>
+		<OptOut>false</OptOut>  	
+		<RunOnStartUp>false</RunOnStartUp>	
+		<optToolbarShowToolTips>true</optToolbarShowToolTips>
+		<LargeIcons>false</LargeIcons>
+		<ShowText>false</ShowText>
+		<optToolbarAutoHide>false</optToolbarAutoHide>
+		<optToolbarTranslucent>false</optToolbarTranslucent>
+		<ToolbarIconSet>Clear</ToolbarIconSet> 
+		<AllIconSets>Clear</AllIconSets> 
+		<AllIconSets>Color</AllIconSets>
+		<ButtonGroupItems sButtonGroupName="All Features">
+			<ToolbarButtonGroupItems>
+				<ToolbarButtonItem sButtonName="Spelling" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Prediction" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Dictionary" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Picture Dictionary" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Word Wizard" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Show homophones in MS Word" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Get homophone suggestions" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Hide homophones in MS Word" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Verb Checker" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Calculator" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Rewind speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Speak current" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Pause speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Fast forward speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Stop speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Scan text" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Screenshot Reader" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Fact Folder" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Fact Finder" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Daisy Reader" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Speech Maker" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Pronunciation Tutor" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Fact Mapper" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Speech Input" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Screen Masking" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="PDF Aloud" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Translator" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Help" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Yellow highlight" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Blue highlight" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Green highlight" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Pink highlight" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Clear highlights" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Collect highlights" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Vocabulary" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Word Cloud" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Voice Note" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Summary" blnIsVisible="false" /> 
+			</ToolbarButtonGroupItems>
+		</ButtonGroupItems>
+		<ButtonGroupItems sButtonGroupName="Reading Features">
+			<ToolbarButtonGroupItems>
+				<ToolbarButtonItem sButtonName="Spelling" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Prediction" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Dictionary" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Picture Dictionary" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Word Wizard" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Show homophones in MS Word" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Get homophone suggestions" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Hide homophones in MS Word" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Verb Checker" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Calculator" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Rewind speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Speak current" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Pause speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Fast forward speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Stop speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Scan text" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Screenshot Reader" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Fact Folder" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Fact Finder" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Daisy Reader" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Speech Maker" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Pronunciation Tutor" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Fact Mapper" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Speech Input" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Screen Masking" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="PDF Aloud" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Translator" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Help" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Yellow highlight" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Blue highlight" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Green highlight" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Pink highlight" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Clear highlights" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Collect highlights" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Vocabulary" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Word Cloud" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Voice Note" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Summary" blnIsVisible="false" />
+			</ToolbarButtonGroupItems>
+		</ButtonGroupItems>
+		<ButtonGroupItems sButtonGroupName="Writing Features">
+			<ToolbarButtonGroupItems>
+				<ToolbarButtonItem sButtonName="Spelling" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Prediction" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Dictionary" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Picture Dictionary" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Word Wizard" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Show homophones in MS Word" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Get homophone suggestions" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Hide homophones in MS Word" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Verb Checker" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Calculator" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Rewind speech" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Speak current" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Pause speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Fast forward speech" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Stop speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Scan text" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Screenshot Reader" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Fact Folder" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Fact Finder" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Daisy Reader" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Speech Maker" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Pronunciation Tutor" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Fact Mapper" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Speech Input" blnIsVisible="true" />	
+				<ToolbarButtonItem sButtonName="Screen Masking" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="PDF Aloud" blnIsVisible="false" />  
+				<ToolbarButtonItem sButtonName="Translator" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Help" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Yellow highlight" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Blue highlight" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Green highlight" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Pink highlight" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Clear highlights" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Collect highlights" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Vocabulary" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Word Cloud" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Voice Note" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Summary" blnIsVisible="false" />
+			</ToolbarButtonGroupItems>
+		</ButtonGroupItems>
+		<ButtonGroupItems sButtonGroupName="Research Features">
+			<ToolbarButtonGroupItems>
+				<ToolbarButtonItem sButtonName="Spelling" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Prediction" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Dictionary" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Picture Dictionary" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Word Wizard" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Show homophones in MS Word" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Get homophone suggestions" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Hide homophones in MS Word" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Verb Checker" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Calculator" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Rewind speech" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Speak current" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Pause speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Fast forward speech" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Stop speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Scan text" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Screenshot Reader" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Fact Folder" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Fact Finder" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Daisy Reader" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Speech Maker" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Pronunciation Tutor" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Fact Mapper" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Speech Input" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Screen Masking" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="PDF Aloud" blnIsVisible="true" />  
+				<ToolbarButtonItem sButtonName="Translator" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Help" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Yellow highlight" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Blue highlight" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Green highlight" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Pink highlight" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Clear highlights" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Collect highlights" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Vocabulary" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Word Cloud" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Voice Note" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Summary" blnIsVisible="false" />
+
+			</ToolbarButtonGroupItems>
+		</ButtonGroupItems>
+
+		<ButtonGroupItems sButtonGroupName="My Features">
+			<ToolbarButtonGroupItems>
+				<ToolbarButtonItem sButtonName="Spelling" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Prediction" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Dictionary" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Picture Dictionary" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Word Wizard" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Show homophones in MS Word" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Get homophone suggestions" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Hide homophones in MS Word" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Verb Checker" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Calculator" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Rewind speech" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Speak current" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Pause speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Fast forward speech" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Stop speech" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Scan text" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Screenshot Reader" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Fact Folder" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Fact Finder" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Daisy Reader" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Speech Maker" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Pronunciation Tutor" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Fact Mapper" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Speech Input" blnIsVisible="true" /> 
+
+				<ToolbarButtonItem sButtonName="Screen Masking" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="PDF Aloud" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Translator" blnIsVisible="true" />
+
+				<ToolbarButtonItem sButtonName="Help" blnIsVisible="true" /> 
+
+				<ToolbarButtonItem sButtonName="Yellow highlight" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Blue highlight" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Green highlight" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Pink highlight" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Clear highlights" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Collect highlights" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Vocabulary" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Word Cloud" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Voice Note" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Summary" blnIsVisible="false" />
+			</ToolbarButtonGroupItems>
+		</ButtonGroupItems>
+
+		<ButtonGroupItems sButtonGroupName="Study Skills Features">
+			<ToolbarButtonGroupItems>
+				<ToolbarButtonItem sButtonName="Spelling" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Prediction" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Dictionary" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Picture Dictionary" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Word Wizard" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Show homophones in MS Word" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Get homophone suggestions" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Hide homophones in MS Word" blnIsVisible="false" />
+				<ToolbarButtonItem sButtonName="Verb Checker" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Calculator" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Rewind speech" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Speak current" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Pause speech" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Fast forward speech" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Stop speech" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Scan text" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Screenshot Reader" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Fact Folder" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Fact Finder" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Daisy Reader" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Speech Maker" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Pronunciation Tutor" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Fact Mapper" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Speech Input" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Screen Masking" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="PDF Aloud" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Translator" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Help" blnIsVisible="false" /> 
+				<ToolbarButtonItem sButtonName="Yellow highlight" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Blue highlight" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Green highlight" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Pink highlight" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Clear highlights" blnIsVisible="true" /> 
+				<ToolbarButtonItem sButtonName="Collect highlights" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Vocabulary" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Word Cloud" blnIsVisible="true" />
+				<ToolbarButtonItem sButtonName="Voice Note" blnIsVisible="true" />  
+				<ToolbarButtonItem sButtonName="Summary" blnIsVisible="false" /> 
+			</ToolbarButtonGroupItems>
+		</ButtonGroupItems>
+		<optToolbarButtonGroupNameCurrent>My Features</optToolbarButtonGroupNameCurrent>
+		<AbbrevUseAbbrevations>false</AbbrevUseAbbrevations>
+		<UsePdfAloud>false</UsePdfAloud>
+		<Hidden>false</Hidden>
+    <FeatureItem FeatureName="Spell Check" FeatureStatus="true" FeatureUIName="ToolbarSpell" FeatureIconName="Spell" />
+    <FeatureItem FeatureName="Check It" FeatureStatus="false" FeatureUIName="ToolbarCheckIt" FeatureIconName="CheckIt" />
+    <FeatureItem FeatureName="Homophones" FeatureStatus="false" FeatureUIName="ToolbarHomophones" FeatureIconName="Homophones" />
+    <FeatureItem FeatureName="ShowHideHomophones" FeatureStatus="false" FeatureUIName="ToolbarShowHideHomophones" FeatureIconName="ShowHideHomophones" />	
+    <FeatureItem FeatureName="Prediction" FeatureStatus="true" FeatureUIName="ToolbarPrediction" FeatureIconName="Prediction" />
+    <FeatureItem FeatureName="Dictionary" FeatureStatus="true" FeatureUIName="ToolbarDictionary" FeatureIconName="Dictionary" />
+    <FeatureItem FeatureName="Picture Dictionary" FeatureStatus="true" FeatureUIName="ToolbarImageDictionary" FeatureIconName="ImageDictionary" />
+    <FeatureItem FeatureName="Rewind" FeatureStatus="true" FeatureUIName="ToolbarRewind" FeatureIconName="Rewind" />
+    <FeatureItem FeatureName="Play" FeatureStatus="true" FeatureUIName="ToolbarPlay" FeatureIconName="Play" />
+    <FeatureItem FeatureName="Pause" FeatureStatus="true" FeatureUIName="ToolbarPause" FeatureIconName="Pause" />
+    <FeatureItem FeatureName="Forward" FeatureStatus="true" FeatureUIName="ToolbarForward" FeatureIconName="Forward" />
+    <FeatureItem FeatureName="Stop" FeatureStatus="true" FeatureUIName="ToolbarStop" FeatureIconName="Stop" />
+    <FeatureItem FeatureName="Screenshot Reader" FeatureStatus="true" FeatureUIName="ToolbarScreenShotReader_" FeatureIconName="ScreenshotReader_" />
+    <FeatureItem FeatureName="Scan" FeatureStatus="true" FeatureUIName="ToolbarScan" FeatureIconName="Scan" />
+    <FeatureItem FeatureName="ResearchFolder" FeatureStatus="false" FeatureUIName="ToolbarResearchFolder" FeatureIconName="ResearchFolder" />	
+    <FeatureItem FeatureName="Audio Maker" FeatureStatus="true" FeatureUIName="ToolbarAudioMaker" FeatureIconName="AudioMaker" />
+    <FeatureItem FeatureName="Talk&amp;Type" FeatureStatus="true" FeatureUIName="ToolbarTalkAndType" FeatureIconName="TalkAndType" />
+    <FeatureItem FeatureName="Screen Masking" FeatureStatus="true" FeatureUIName="ToolbarScreenMasking" FeatureIconName="ScreenMasking" />
+    <FeatureItem FeatureName="PDF Reader" FeatureStatus="true" FeatureUIName="ToolbarPDFAloud" FeatureIconName="PDFAloud" />
+	<FeatureItem FeatureName="Translator" FeatureStatus="true" FeatureUIName="ToolbarTranslator" FeatureIconName="Translator" />
+    <FeatureItem FeatureName="Highlight Yellow" FeatureStatus="true" FeatureUIName="ToolbarStudyYellow" FeatureIconName="StudyYellow" />
+    <FeatureItem FeatureName="Highlight Blue" FeatureStatus="true" FeatureUIName="ToolbarStudyBlue" FeatureIconName="StudyBlue" />
+    <FeatureItem FeatureName="Highlight Green" FeatureStatus="true" FeatureUIName="ToolbarStudyGreen" FeatureIconName="StudyGreen" />
+    <FeatureItem FeatureName="Highlight Pink" FeatureStatus="true" FeatureUIName="ToolbarStudyPink" FeatureIconName="StudyPink" />
+    <FeatureItem FeatureName="Erase Highlights" FeatureStatus="true" FeatureUIName="ToolbarStudyClear" FeatureIconName="StudyClear" />
+    <FeatureItem FeatureName="Collect Highlights" FeatureStatus="true" FeatureUIName="ToolbarStudyCollect" FeatureIconName="StudyCollect" />
+    <FeatureItem FeatureName="Vocabulary List" FeatureStatus="true" FeatureUIName="ToolbarVocabularyList" FeatureIconName="Vocabulary List" />
+    <FeatureItem FeatureName="Voice Note" FeatureStatus="true" FeatureUIName="ToolbarVoiceNote" FeatureIconName="VoiceNote" />
+    <ExamMode>false</ExamMode>
+	<Language>en-US</Language>
+	</AppBar>
+	<Speech>
+		<SelectionType>1</SelectionType>
+		<ContinuousReading>true</ContinuousReading>
+		<ReadTheWeb>false</ReadTheWeb>
+		<TextReaderAutoClose>true</TextReaderAutoClose>
+		<TextReaderOneWordFontName>Open Sans</TextReaderOneWordFontName>
+		<TextReaderOneWordFontSize>14</TextReaderOneWordFontSize>
+		<TextReaderBackColor>-256</TextReaderBackColor>
+		<TextReaderForeColor>-16776961</TextReaderForeColor>
+		<optUseAdvanced>false</optUseAdvanced>
+		<VoicePitch>50</VoicePitch> 
+		<VoiceSpeed>50</VoiceSpeed>
+		<WordPause>0</WordPause>
+		<optSAPI5Volume>70</optSAPI5Volume>
+		<optSAPI5PauseBetweenWords>0</optSAPI5PauseBetweenWords>
+		<CurrentVoice>US Ava - Vocalizer</CurrentVoice>
+		<HighlightingMethod>0</HighlightingMethod>
+		<SAPI5VoicesSafeList>US Ava - Vocalizer</SAPI5VoicesSafeList>
+		<SAPI5VoicesSafeList>US Tom - Vocalizer</SAPI5VoicesSafeList>
+		<SAPI5VoicesSafeList>Mexican Spanish Paulina - Vocalizer</SAPI5VoicesSafeList>
+		<SAPI5VoicesSafeList>Heather (USEnglish) SAPI5</SAPI5VoicesSafeList>
+		<SAPI5VoicesSafeList>Ryan (USEnglish) SAPI5</SAPI5VoicesSafeList>
+		<SAPI5VoicesSafeList>Jane (USEnglish) SAPI5</SAPI5VoicesSafeList>
+		<SAPI5VoicesSafeList>John (USEnglish) SAPI5</SAPI5VoicesSafeList>
+		<SAPI5VoicesSafeList>Kenny (USEnglish) SAPI5</SAPI5VoicesSafeList>
+		<SAPI5VoicesSafeList>Nelly (USEnglish) SAPI5</SAPI5VoicesSafeList>
+		<SpeakAsIType>false</SpeakAsIType>
+		<SpeakOnEachLetter>false</SpeakOnEachLetter>
+		<SpeakOnEachWord>true</SpeakOnEachWord>
+		<SpeakOnEachSentence>true</SpeakOnEachSentence>
+		<ScreenReadingEnabled>false</ScreenReadingEnabled>
+		<ScreenReadingItems>
+			<ScreenReadItem ReadItem="true">Buttons</ScreenReadItem>
+			<ScreenReadItem ReadItem="true">Lists</ScreenReadItem>
+			<ScreenReadItem ReadItem="true">Menus</ScreenReadItem>
+			<ScreenReadItem ReadItem="true">Text</ScreenReadItem>
+			<ScreenReadItem ReadItem="true">Other</ScreenReadItem>
+		</ScreenReadingItems>
+		<optSpeechHighInDocColorIndex>5</optSpeechHighInDocColorIndex>
+		<HighlightingBackColour>Yellow</HighlightingBackColour>
+		<HighlightingForeColour>Blue</HighlightingForeColour>
+		<optSpeechHighTRFontName>Comic Sans MS</optSpeechHighTRFontName>
+		<optSpeechHighTRFontSize>14</optSpeechHighTRFontSize>
+		<optSpeechHighTRBackColor>Yellow</optSpeechHighTRBackColor>
+		<optSpeechHighTRForeColor>Blue</optSpeechHighTRForeColor>
+		<optSpeechHighTRColorIndex>5</optSpeechHighTRColorIndex>
+		<PronunciationItems>
+			<PronunciationItem Pronunciation="e-qway-shi-o">EquatIO</PronunciationItem>
+			<PronunciationItem Pronunciation="wry-q">WriQ</PronunciationItem>
+			<PronunciationItem Pronunciation="Text help">Texthelp</PronunciationItem>
+		</PronunciationItems>
+	</Speech>
+	<Dictionary>
+		<DictionaryType>0</DictionaryType>
+		<DictionaryLocation>
+			<X>0</X>
+			<Y>0</Y>
+		</DictionaryLocation>
+		<DictionarySize>
+			<Width>0</Width>
+			<Height>0</Height>
+		</DictionarySize>
+		<WordWizardSize>
+			<Width>0</Width>
+			<Height>0</Height>
+		</WordWizardSize>
+		<WebDictionary>Google Dictionary</WebDictionary>
+    <PopupDictionary>false</PopupDictionary>
+	</Dictionary>
+	<Scanning>
+		<dpi>300</dpi>
+		<EnableABBYYLogging>false</EnableABBYYLogging>
+		<ABBYYLogPath>C:\testLog.txt</ABBYYLogPath>
+		<WIA>false</WIA>
+		<AutoBright>false</AutoBright>
+		<colormode>Color</colormode>
+		<scanner/>
+		<multipage>MultiPagePrompt</multipage>
+		<brightness>0</brightness>
+		<contrast>0</contrast>
+		<hideif>true</hideif>
+		<countdown>6</countdown>
+		<outputtype>Ask</outputtype>
+		<outputfolder/>
+		<outputprefix>scanpre</outputprefix>
+		<optpanel>1</optpanel>
+		<duplex>false</duplex>
+		<adf>false</adf>
+		<PdfFormat>ImageOn</PdfFormat>
+		<PdfTextOnly>false</PdfTextOnly>		
+		<MSWordRetainFormat>false</MSWordRetainFormat>
+		<HTMLRetainFormat>false</HTMLRetainFormat>
+		<HTMLUseStyleSheet>true</HTMLUseStyleSheet>
+		<HTMLFontSize>18</HTMLFontSize>
+		<HTMLBold>false</HTMLBold>
+		<HTMLItalic>false</HTMLItalic>
+		<HTMLUnderline>false</HTMLUnderline>
+		<HTMLFont>Arial Black</HTMLFont>
+		<HTMLTextColor>Yellow</HTMLTextColor>
+		<HTMLBackColor>Blue</HTMLBackColor>
+		<ScanDestination>PDF</ScanDestination>
+		<ScanToFile>false</ScanToFile>
+		<MultiDocTopMost>true</MultiDocTopMost>
+	</Scanning>
+	<FactFinder>
+		<FactFinderSiteItems/>
+		<DefaultSearch>Google Search</DefaultSearch>
+	</FactFinder>
+	<PronunciationTutor>
+		<SyllableItems/>
+		<Left>-1</Left>
+		<Top>0</Top>
+		<Width>0</Width>
+		<Height>0</Height>
+		<Voice>US Ava - Vocalizer</Voice>
+		<UseLips>true</UseLips>
+		<AdvancedDisplay>false</AdvancedDisplay>
+		<DisplayPhoneticLetters>false</DisplayPhoneticLetters>
+		<DisplayLetterEquivalent>false</DisplayLetterEquivalent>
+		<DisplaySyllables>true</DisplaySyllables>
+		<BackColor>Blue</BackColor>
+		<ForeColor>Yellow</ForeColor>
+	</PronunciationTutor>
+	<FactFolder>
+		<FactFolderOperationType>Text</FactFolderOperationType>
+	</FactFolder>
+	<Screenshot>
+		<ReadInTextReader>false</ReadInTextReader>
+		<iOutLineWeight>1</iOutLineWeight>
+		<sOutLineColorName>Black</sOutLineColorName>
+		<sBlockColorName>Yellow</sBlockColorName>
+		<RTF>false</RTF>
+		<UseBlock>true</UseBlock>
+		<CaptureByRect>true</CaptureByRect>
+		<CaptureByHover>false</CaptureByHover>
+		<CaptureByFreeHand>false</CaptureByFreeHand>
+		<AppendToMsWordDoc>true</AppendToMsWordDoc>
+		<AutoCloseAfterReading>false</AutoCloseAfterReading>
+	</Screenshot>
+	<StudySkills>
+		<CollectOrder>Color</CollectOrder>
+		<HighlightSeparator>Line</HighlightSeparator>
+		<ColorSeparator>Paragraph</ColorSeparator>
+		<Bibliography>APA</Bibliography>
+		<MultiDocHighlighting>true</MultiDocHighlighting>
+		<CollectYellowHighlight>true</CollectYellowHighlight>
+		<CollectBlueHighlight>true</CollectBlueHighlight>
+		<CollectGreenHighlight>true</CollectGreenHighlight>
+		<CollectPinkHighlight>true</CollectPinkHighlight>
+		<SummarizePercentIndex>0</SummarizePercentIndex>
+		<SummarizeTop>0</SummarizeTop>
+		<SummarizeLeft>0</SummarizeLeft>
+		<CollectTop>0</CollectTop>
+		<CollectLeft>0</CollectLeft>
+		<VocabListImages>true</VocabListImages>
+	</StudySkills>
+	<Vocabulary>
+		<VocabListWindow>false</VocabListWindow>
+		<VocabListImages>true</VocabListImages>
+		<VocabListDefinitions>true</VocabListDefinitions>
+	</Vocabulary>	
+	<ScreenMasking>
+		<MaskType>7</MaskType> 
+		<Color>-8323073</Color> 
+		<Translucency>9</Translucency> 
+		<MouseSpotlight>true</MouseSpotlight> 
+		<MouseHeight>11</MouseHeight> 
+		<UnderlineHeight>4</UnderlineHeight> 
+		<MouseDelay>2</MouseDelay> 
+		<ChangeSysBackground>true</ChangeSysBackground> 
+	</ScreenMasking>
+	<Translation>
+		<FromLanguage>en</FromLanguage>
+		<ToLanguage>es</ToLanguage>
+		<VoiceSpeed>MEDIUM_SPEED</VoiceSpeed>
+		<BackgroundColor>White</BackgroundColor>
+		<ForegroundColor>Black</ForegroundColor>
+		<FontSize>12</FontSize>
+		<SimpleTranslation>true</SimpleTranslation>
+	</Translation>
+	<SpellAloud>
+		<BackgroundColor>-16776961</BackgroundColor>
+		<ForegroundColor>-256</ForegroundColor>
+		<HighlightColor>-1</HighlightColor>
+	</SpellAloud>
+	<AccessMon>
+		<Locked>false</Locked>
+	</AccessMon>
+	<WordCloud>
+		<WordCount>18</WordCount>
+		<TopMost>true</TopMost>
+		<CloudShape>List</CloudShape>
+		<ColourTheme>Blue</ColourTheme>
+		<IncludeNumbers>false</IncludeNumbers>
+		<SelectedText>false</SelectedText>
+		<WordClickSpeak>true</WordClickSpeak>	
+		<PositionTop>0</PositionTop>
+		<PositionLeft>0</PositionLeft>	
+		<ShowSingleWords>false</ShowSingleWords>	
+	</WordCloud>
+	<SayLike/>
+	<CurrentPath>
+		<AdminPath/>
+		<UserPath/>
+	</CurrentPath>
+	<CurrentUserState>
+		<NetworkUser>false</NetworkUser>
+	</CurrentUserState>
+	<IsMultiUser>false</IsMultiUser>
+</ApplicationSettings>
