@@ -3,7 +3,6 @@ using FlaUI.Core.Definitions;
 using FlaUI.Core.Tools;
 using NUnit.Framework;
 using RW.Desktop.E2E.Infrastructure;
-using System.Runtime.InteropServices;
 using System.Linq;
 
 namespace RW.Desktop.E2E.PageObjects.Internal;
@@ -80,27 +79,12 @@ public sealed class ReadWriteToolbar : RwPageBase
         return Retry.WhileFalse(
                 () =>
                 {
-                    try
-                    {
                         var isAvailable = Window.IsAvailable;
                         var bounds = Window.BoundingRectangle;
                         var isVisible = isAvailable && bounds.Width > 8 && bounds.Height > 8;
                         TestContext.Progress.WriteLine(
                             $"[RW_E2E] WaitUntilVisible check: IsAvailable={isAvailable} Bounds={bounds} Visible={isVisible}");
                         return isVisible;
-                    }
-                    catch (COMException ex)
-                    {
-                        TestContext.Progress.WriteLine(
-                            $"[RW_E2E] WaitUntilVisible transient UIA failure: {ex.Message}");
-                        return false;
-                    }
-                    catch (InvalidOperationException ex)
-                    {
-                        TestContext.Progress.WriteLine(
-                            $"[RW_E2E] WaitUntilVisible transient availability failure: {ex.Message}");
-                        return false;
-                    }
                 },
                 t,
                 RwConfiguration.ShortUiPoll)

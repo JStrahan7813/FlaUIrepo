@@ -66,11 +66,9 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
         var toolbar = new ReadWriteToolbar(window);
         var toolbarVisible = toolbar.WaitUntilVisible();
         string windowTitle;
-        string windowBounds;
         try { windowTitle = window.Title; } catch { windowTitle = "<unavailable>"; }
-        try { windowBounds = window.BoundingRectangle.ToString(); } catch { windowBounds = "<unavailable>"; }
         TestContext.Progress.WriteLine(
-            $"[RW_E2E] Toolbar wait result={toolbarVisible} WindowTitle='{windowTitle}' Bounds={windowBounds}");
+            $"[RW_E2E] Toolbar wait result={toolbarVisible} WindowTitle='{windowTitle}' Bounds={window.BoundingRectangle}");
         Assert.That(toolbarVisible, Is.True, "Read&Write toolbar did not become visible.");
 
         var dictionaryButtonReady = toolbar.TryGetDictionaryButton(TimeSpan.FromSeconds(2)) is not null;
