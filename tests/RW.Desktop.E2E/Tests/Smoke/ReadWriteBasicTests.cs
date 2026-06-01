@@ -63,10 +63,12 @@ public sealed class ReadWriteBasicTests : RwSharedReadAndWriteTestBase
 
         TestContext.WriteLine("Reading looked up word from Dictionary...");
         var lookedUpWord = ReadWriteDictionaryDialog.TryGetLookedUpWord(dictionaryWindow);
-        TestContext.WriteLine($"Dictionary looked up word: '{lookedUpWord ?? "(null)"}'");
+        const string expectedWord = "hello";
+        TestContext.WriteLine($"Dictionary check: expected word='{expectedWord}'");
+        TestContext.WriteLine($"Dictionary check: looked up word='{lookedUpWord ?? "(null)"}'");
         
         Assert.That(lookedUpWord, Is.Not.Null, "Could not read the looked-up word from the Dictionary panel.");
-        Assert.That(lookedUpWord, Is.EqualTo("hello").IgnoreCase,
-            $"Dictionary panel shows '{lookedUpWord}' but expected 'hello' (the word typed into Notepad).");
+        Assert.That(lookedUpWord, Is.EqualTo(expectedWord).IgnoreCase,
+            $"Dictionary panel shows '{lookedUpWord}' but expected '{expectedWord}' (the word typed into Notepad).");
     }
 }
