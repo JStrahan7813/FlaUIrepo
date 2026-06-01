@@ -217,7 +217,33 @@ public sealed class AppManager : IDisposable
             try
             {
                 if (closeOnDispose)
+                {
                     app.Close();
+
+                    try
+                    {
+                        Retry.WhileFalse(
+                            () => app.HasExited,
+                            TimeSpan.FromSeconds(5),
+                            TimeSpan.FromMilliseconds(200));
+                    }
+                    catch
+                    {
+                        // Best-effort wait only.
+                    }
+
+                    if (!app.HasExited)
+                    {
+                        try
+                        {
+                            app.Kill();
+                        }
+                        catch
+                        {
+                            // Ignore.
+                        }
+                    }
+                }
             }
             catch
             {

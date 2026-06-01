@@ -80,44 +80,7 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
     [TearDown]
     public void TearDownReadAndWritePerTest()
     {
-        try
-        {
-            if (_readAndWriteApp is not null && !_readAndWriteApp.HasExited)
-            {
-                TestContext.WriteLine("[RW_E2E] Closing Read&Write application...");
-                _readAndWriteApp.Close();
-                
-                // Wait briefly for graceful exit
-                System.Threading.Thread.Sleep(2000);
-                
-                // Force kill if still running
-                if (!_readAndWriteApp.HasExited)
-                {
-                    TestContext.WriteLine("[RW_E2E] Process didn't exit gracefully, force killing...");
-                    _readAndWriteApp.Kill();
-                    System.Threading.Thread.Sleep(1000);
-                }
-                
-                TestContext.WriteLine("[RW_E2E] Read&Write closed successfully");
-            }
-        }
-        catch (Exception ex)
-        {
-            TestContext.WriteLine($"[RW_E2E] Error during cleanup: {ex.Message}");
-            // Best-effort close; try force kill as last resort
-            try
-            {
-                if (_readAndWriteApp is not null && !_readAndWriteApp.HasExited)
-                {
-                    _readAndWriteApp.Kill();
-                }
-            }
-            catch { }
-        }
-        finally
-        {
-            _readAndWriteApp = null;
-        }
+        _readAndWriteApp = null;
 
         _licenseFixtureSession?.Dispose();
         _licenseFixtureSession = null;
