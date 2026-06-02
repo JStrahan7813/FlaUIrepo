@@ -83,20 +83,29 @@ public sealed class AppManager : IDisposable
     /// </summary>
     public Application LaunchNotepad()
     {
-        Process.Start(new ProcessStartInfo
+        var notepadPath = RwConfiguration.NotepadExecutablePath;
+        if (string.IsNullOrWhiteSpace(notepadPath))
+            throw new InvalidOperationException(
+                "Notepad executable was not found. Set RW_E2E_NOTEPAD_EXE to an explicit path on this agent.");
+
+        var launched = Process.Start(new ProcessStartInfo
         {
-            FileName = Path.Combine(Environment.SystemDirectory, "notepad.exe"),
+            FileName = notepadPath,
             UseShellExecute = true,
         });
 
+        var launchedPid = launched?.Id;
+
         var app = Retry.WhileNull(
-                () => TryAttachNotepadWithMainWindow(),
-                TimeSpan.FromSeconds(45),
+                () => TryAttachNotepadWithMainWindow(launchedPid),
+                RwConfiguration.NotepadLaunchTimeout,
                 TimeSpan.FromMilliseconds(200))
             .Result;
 
         if (app is null)
-            throw new InvalidOperationException("Notepad did not expose a main window in time.");
+            throw new InvalidOperationException(
+                $"Notepad did not expose a main window in {RwConfiguration.NotepadLaunchTimeout.TotalSeconds:0}s. " +
+                "If this is a cloud agent, verify it has an interactive desktop session and consider increasing RW_E2E_NOTEPAD_LAUNCH_TIMEOUT_SEC.");
 
         return Track(app, closeOnDispose: true);
     }
@@ -161,8 +170,22 @@ public sealed class AppManager : IDisposable
         return best;
     }
 
-    private static Application? TryAttachNotepadWithMainWindow()
+    private static Application? TryAttachNotepadWithMainWindow(int? launchedPid)
     {
+        if (launchedPid is int pid)
+        {
+            try
+            {
+                var launchedProcess = Process.GetProcessById(pid);
+                if (!launchedProcess.HasExited && launchedProcess.MainWindowHandle != IntPtr.Zero)
+                    return Application.Attach(launchedProcess.Id);
+            }
+            catch
+            {
+                // Launcher can exit after handoff; fall back to process-name attach.
+            }
+        }
+
         foreach (var process in Process.GetProcessesByName("Notepad"))
         {
             try

@@ -68,5 +68,6 @@ public sealed class ReadWriteBasicTests : RwSharedReadAndWriteTestBase
         Assert.That(lookedUpWord, Is.Not.Null, "Could not read the looked-up word from the Dictionary panel.");
         Assert.That(lookedUpWord, Is.EqualTo("hello").IgnoreCase,
             $"Dictionary panel shows '{lookedUpWord}' but expected 'hello' (the word typed into Notepad).");
+        TestContext.WriteLine($"Dictionary lookup successful, found expected word: '{lookedUpWord}'");
     }
 }

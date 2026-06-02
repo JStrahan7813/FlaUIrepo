@@ -57,6 +57,52 @@ public static class RwConfiguration
     public static TimeSpan ShortUiPoll => TimeSpan.FromMilliseconds(200);
 
     /// <summary>
+    /// Default timeout for Notepad launch/attach in CI where app handoff can be slow.
+    /// Override via <c>RW_E2E_NOTEPAD_LAUNCH_TIMEOUT_SEC</c>.
+    /// </summary>
+    public const int DefaultNotepadLaunchTimeoutSeconds = 60;
+
+    public static TimeSpan NotepadLaunchTimeout => TimeSpan.FromSeconds(
+        int.TryParse(Environment.GetEnvironmentVariable("RW_E2E_NOTEPAD_LAUNCH_TIMEOUT_SEC"), out var s)
+            ? s
+            : DefaultNotepadLaunchTimeoutSeconds);
+
+    /// <summary>
+    /// Full path to Notepad executable used by UI tests.
+    /// Order: <c>RW_E2E_NOTEPAD_EXE</c>, then System32 Notepad, then Sysnative Notepad fallback.
+    /// </summary>
+    public static string? NotepadExecutablePath
+    {
+        get
+        {
+            var env = Environment.GetEnvironmentVariable("RW_E2E_NOTEPAD_EXE");
+            if (!string.IsNullOrWhiteSpace(env))
+            {
+                var expanded = Environment.ExpandEnvironmentVariables(env.Trim());
+                if (File.Exists(expanded))
+                    return expanded;
+            }
+
+            var system32 = Path.Combine(Environment.SystemDirectory, "notepad.exe");
+            if (File.Exists(system32))
+                return system32;
+
+            // 32-bit test hosts on 64-bit Windows may need Sysnative to bypass redirection.
+            if (OperatingSystem.IsWindows() && !Environment.Is64BitProcess && Environment.Is64BitOperatingSystem)
+            {
+                var sysnative = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                    "Sysnative",
+                    "notepad.exe");
+                if (File.Exists(sysnative))
+                    return sysnative;
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Source fixture file copied into the user license location before each shared R&amp;W test.
     /// </summary>
     public static string? ReadAndWriteLicenseFixturePath
