@@ -46,6 +46,15 @@ public static class RwConfiguration
         int.TryParse(Environment.GetEnvironmentVariable("RW_E2E_UI_TIMEOUT_SEC"), out var s) ? s : DefaultUiTimeoutSeconds);
 
     /// <summary>
+    /// Default timeout for Read&amp;Write toolbar visibility checks.
+    /// Override via <c>RW_E2E_TOOLBAR_TIMEOUT_SEC</c>.
+    /// </summary>
+    public const int DefaultToolbarTimeoutSeconds = 120;
+
+    public static TimeSpan ToolbarUiTimeout => TimeSpan.FromSeconds(
+        int.TryParse(Environment.GetEnvironmentVariable("RW_E2E_TOOLBAR_TIMEOUT_SEC"), out var s) ? s : DefaultToolbarTimeoutSeconds);
+
+    /// <summary>
     /// How long to wait for the Read&amp;Write process to expose a UIA-accessible window after launch.
     /// Defaults to 2× <see cref="DefaultUiTimeout"/> because a cold-start on CI can take close to
     /// <see cref="DefaultUiTimeoutSeconds"/> before the main window handle appears.
@@ -55,6 +64,28 @@ public static class RwConfiguration
         int.TryParse(Environment.GetEnvironmentVariable("RW_E2E_LAUNCH_TIMEOUT_SEC"), out var s) ? s : DefaultUiTimeout.TotalSeconds * 2);
 
     public static TimeSpan ShortUiPoll => TimeSpan.FromMilliseconds(200);
+
+    /// <summary>
+    /// Continuous clean period required after cleanup before launching Read&amp;Write.
+    /// Override via <c>RW_E2E_POST_CLEANUP_SETTLE_SEC</c>.
+    /// </summary>
+    public const int DefaultPostCleanupSettleSeconds = 3;
+
+    public static TimeSpan PostCleanupSettleWindow => TimeSpan.FromSeconds(
+        int.TryParse(Environment.GetEnvironmentVariable("RW_E2E_POST_CLEANUP_SETTLE_SEC"), out var s)
+            ? s
+            : DefaultPostCleanupSettleSeconds);
+
+    /// <summary>
+    /// Maximum time to wait for post-cleanup process stabilization before continuing.
+    /// Override via <c>RW_E2E_POST_CLEANUP_TIMEOUT_SEC</c>.
+    /// </summary>
+    public const int DefaultPostCleanupTimeoutSeconds = 30;
+
+    public static TimeSpan PostCleanupSettleTimeout => TimeSpan.FromSeconds(
+        int.TryParse(Environment.GetEnvironmentVariable("RW_E2E_POST_CLEANUP_TIMEOUT_SEC"), out var s)
+            ? s
+            : DefaultPostCleanupTimeoutSeconds);
 
     /// <summary>
     /// Default timeout for Notepad launch/attach in CI where app handoff can be slow.
