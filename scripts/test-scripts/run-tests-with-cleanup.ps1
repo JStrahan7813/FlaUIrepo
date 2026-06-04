@@ -17,6 +17,11 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+$originalNativeErrorPreference = $null
+if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
+    $originalNativeErrorPreference = $PSNativeCommandUseErrorActionPreference
+    $PSNativeCommandUseErrorActionPreference = $false
+}
 
 Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] Starting test orchestrator" -ForegroundColor Cyan
 
@@ -123,10 +128,18 @@ for ($i = 0; $i -lt $total; $i++) {
         $dotnetArgs += $AdditionalDotnetArgs
     }
 
-    $output = & dotnet @dotnetArgs 2>&1
-    $output | ForEach-Object { Write-Host $_ }
+    $output = @()
+    $savedPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
+        $output = & dotnet @dotnetArgs 2>&1
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $savedPreference
+    }
 
-    $exitCode = $LASTEXITCODE
+    $output | ForEach-Object { Write-Host $_ }
     $outputText = ($output | Out-String)
     $hasSkippedTests = $outputText -match "Skipped:\s+[1-9]"
     $testEndTime = Get-Date
@@ -184,6 +197,10 @@ Write-Host "Passed: $passedCount" -ForegroundColor Green
 Write-Host "Failed: $failedCount" -ForegroundColor $(if ($failedCount -gt 0) { "Red" } else { "Green" })
 Write-Host "Total duration: $([Math]::Round($totalDuration, 2))s" -ForegroundColor Cyan
 Write-Host "Finished at: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" -ForegroundColor Cyan
+
+if ($null -ne $originalNativeErrorPreference) {
+    $PSNativeCommandUseErrorActionPreference = $originalNativeErrorPreference
+}
 
 if ($failedCount -gt 0 -and -not $ContinueOnError) {
     Write-Error "$failedCount test(s) failed. Use -ContinueOnError to ignore test failures."
