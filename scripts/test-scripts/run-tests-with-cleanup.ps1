@@ -209,6 +209,10 @@ if ($failedCount -gt 0 -and -not $ContinueOnError) {
 
 if ($ContinueOnError -and $failedCount -gt 0) {
     Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Test(s) failed but -ContinueOnError flag is set, continuing..." -ForegroundColor Yellow
+    if ($env:TF_BUILD -eq "True") {
+        Write-Host "##vso[task.logissue type=warning]$failedCount test filter(s) failed in run-tests-with-cleanup.ps1"
+        Write-Host "##vso[task.complete result=SucceededWithIssues;]$failedCount test filter(s) failed"
+    }
 }
 
 exit 0
