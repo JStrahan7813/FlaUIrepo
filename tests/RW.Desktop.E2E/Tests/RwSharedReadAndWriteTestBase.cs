@@ -52,7 +52,7 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
 
         // Ensure RW starts with the just-injected state.
         RwProcessLookup.KillIfRunning(RwConfiguration.ReadAndWriteProcessName);
-        System.Threading.Thread.Sleep(1000); // Allow time for process cleanup and file handle release
+        WaitForPostCleanupStability();
 
         if (string.IsNullOrWhiteSpace(RwConfiguration.ReadAndWriteExecutablePath))
         {
@@ -66,9 +66,11 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
         var toolbar = new ReadWriteToolbar(window);
         var toolbarVisible = toolbar.WaitUntilVisible();
         string windowTitle;
+        string windowBounds;
         try { windowTitle = window.Title; } catch { windowTitle = "<unavailable>"; }
+        try { windowBounds = window.BoundingRectangle.ToString(); } catch { windowBounds = "<unavailable>"; }
         TestContext.Progress.WriteLine(
-            $"[RW_E2E] Toolbar wait result={toolbarVisible} WindowTitle='{windowTitle}' Bounds={window.BoundingRectangle}");
+            $"[RW_E2E] Toolbar wait result={toolbarVisible} WindowTitle='{windowTitle}' Bounds={windowBounds}");
         Assert.That(toolbarVisible, Is.True, "Read&Write toolbar did not become visible.");
 
         var dictionaryButtonReady = toolbar.TryGetDictionaryButton(TimeSpan.FromSeconds(2)) is not null;
@@ -138,6 +140,44 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
         {
             TestContext.WriteLine($"[Allure] Could not add attachment '{name}': {ex.Message}");
         }
+    }
+
+    private static void WaitForPostCleanupStability()
+    {
+        var settleWindow = RwConfiguration.PostCleanupSettleWindow;
+        var maxWait = RwConfiguration.PostCleanupSettleTimeout;
+        var deadline = DateTime.UtcNow + maxWait;
+        DateTime? cleanSince = null;
+
+        TestContext.Progress.WriteLine(
+            $"[RW_E2E] Waiting for post-cleanup stability (settle={settleWindow.TotalSeconds}s, timeout={maxWait.TotalSeconds}s)");
+
+        while (DateTime.UtcNow < deadline)
+        {
+            var rwRunning = RwProcessLookup.IsRunning(RwConfiguration.ReadAndWriteProcessName);
+            var notepadRunning = RwProcessLookup.IsRunning("Notepad");
+
+            if (!rwRunning && !notepadRunning)
+            {
+                cleanSince ??= DateTime.UtcNow;
+                var cleanDuration = DateTime.UtcNow - cleanSince.Value;
+                if (cleanDuration >= settleWindow)
+                {
+                    TestContext.Progress.WriteLine(
+                        $"[RW_E2E] Post-cleanup stability reached after {cleanDuration.TotalSeconds:F1}s.");
+                    return;
+                }
+            }
+            else
+            {
+                cleanSince = null;
+            }
+
+            Thread.Sleep(RwConfiguration.ShortUiPoll);
+        }
+
+        TestContext.Progress.WriteLine(
+            "[RW_E2E] Post-cleanup stability wait timed out; continuing launch with best effort.");
     }
 
 }

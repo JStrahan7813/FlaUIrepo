@@ -1,8 +1,10 @@
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
+using FlaUI.Core.Exceptions;
 using FlaUI.Core.Tools;
 using NUnit.Framework;
 using RW.Desktop.E2E.Infrastructure;
+using System.Runtime.InteropServices;
 using System.Linq;
 
 namespace RW.Desktop.E2E.PageObjects.Internal;
@@ -75,16 +77,29 @@ public sealed class ReadWriteToolbar : RwPageBase
     /// </summary>
     public bool WaitUntilVisible(TimeSpan? timeout = null)
     {
-        var t = timeout ?? RwConfiguration.DefaultUiTimeout;
+        var t = timeout ?? RwConfiguration.ToolbarUiTimeout;
         return Retry.WhileFalse(
                 () =>
                 {
+                    try
+                    {
                         var isAvailable = Window.IsAvailable;
                         var bounds = Window.BoundingRectangle;
                         var isVisible = isAvailable && bounds.Width > 8 && bounds.Height > 8;
                         TestContext.Progress.WriteLine(
                             $"[RW_E2E] WaitUntilVisible check: IsAvailable={isAvailable} Bounds={bounds} Visible={isVisible}");
                         return isVisible;
+                    }
+                    catch (COMException ex)
+                    {
+                        TestContext.Progress.WriteLine($"[RW_E2E] WaitUntilVisible transient COMException (0x{ex.HResult:X8}): {ex.Message}");
+                        return false;
+                    }
+                    catch (ElementNotAvailableException ex)
+                    {
+                        TestContext.Progress.WriteLine($"[RW_E2E] WaitUntilVisible transient ElementNotAvailableException: {ex.Message}");
+                        return false;
+                    }
                 },
                 t,
                 RwConfiguration.ShortUiPoll)
