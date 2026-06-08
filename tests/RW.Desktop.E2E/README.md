@@ -1,5 +1,7 @@
 # Read&Write Desktop E2E Tests
 
+see: https://docs.google.com/document/d/1UugMxl5LAWuQxMzL9VyZiTpJjn_RbHaPbdvgNyEp08Y/edit?tab=t.0
+
 End-to-end UI automation for **Read&Write for Windows** using **FlaUI UIA3**, **.NET 8**, and **NUnit**. The design matches a multi-app workflow: drive a **target application** (Notepad, Word, Chrome, Edge, etc.) into a ready state, then interact with the **Read&Write toolbar** and related UI.
 
 ## Prerequisites
