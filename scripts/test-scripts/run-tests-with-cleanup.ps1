@@ -12,7 +12,8 @@ param(
     [bool]$TreatSkippedAsFailure = $true,
     [switch]$NoInitialCleanup,
     [switch]$StopOnFirstFailure,
-    [switch]$ContinueOnError
+    [switch]$ContinueOnError,
+    [switch]$SkipInteractiveCheck
 )
 
 Set-StrictMode -Version Latest
@@ -24,6 +25,24 @@ if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction Sile
 }
 
 Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] Starting test orchestrator" -ForegroundColor Cyan
+
+function Assert-InteractiveDesktop {
+    $sessionId = (Get-Process -Id $PID).SessionId
+    $isInteractive = [Environment]::UserInteractive -and $sessionId -ne 0
+
+    if (-not $isInteractive) {
+        throw @"
+UI automation tests require an interactive Windows desktop session (FlaUI/UIA).
+Current session is non-interactive (SessionId=$sessionId, UserInteractive=$([Environment]::UserInteractive)).
+Run the build agent interactively (autologon user) instead of as a background service account.
+If you intentionally want to run anyway, pass -SkipInteractiveCheck.
+"@
+    }
+}
+
+if (-not $SkipInteractiveCheck) {
+    Assert-InteractiveDesktop
+}
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 

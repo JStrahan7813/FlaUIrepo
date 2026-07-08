@@ -1,5 +1,50 @@
 # Run a simple Read&Write smoke test
 
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+function Resolve-DotnetExecutable {
+    $dotnetCommand = Get-Command dotnet -ErrorAction SilentlyContinue
+    if ($dotnetCommand) {
+        return $dotnetCommand.Source
+    }
+
+    $candidates = @()
+
+    if ($env:DOTNET_ROOT) {
+        $candidates += (Join-Path $env:DOTNET_ROOT "dotnet.exe")
+    }
+
+    $candidates += @(
+        (Join-Path ${env:ProgramFiles} "dotnet\dotnet.exe"),
+        (Join-Path ${env:ProgramFiles(x86)} "dotnet\dotnet.exe")
+    )
+
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path $candidate)) {
+            return $candidate
+        }
+    }
+
+    throw "dotnet CLI was not found. Ensure .NET SDK is installed and available on PATH, or set DOTNET_ROOT."
+}
+
+function Assert-InteractiveDesktop {
+    $sessionId = (Get-Process -Id $PID).SessionId
+    $isInteractive = [Environment]::UserInteractive -and $sessionId -ne 0
+
+    if (-not $isInteractive) {
+        throw @"
+This test requires an interactive Windows desktop session (FlaUI/UIA).
+Current session is non-interactive (SessionId=$sessionId, UserInteractive=$([Environment]::UserInteractive)).
+Run the agent in interactive mode (autologon user) instead of a service account session.
+"@
+    }
+}
+
+$dotnetExe = Resolve-DotnetExecutable
+Assert-InteractiveDesktop
+
 # Set up license path
 & "$PSScriptRoot\..\licenceLocalRepo.ps1"
 
@@ -7,8 +52,9 @@ $testProject = "$PSScriptRoot\..\..\tests\RW.Desktop.E2E\RW.Desktop.E2E.csproj"
 $testFilter = "ReadWriteBasicTests.ReadAndWrite_MainWindow_IsAvailable"
 
 Write-Host "Running simple toolbar availability test..."
+Write-Host "Using dotnet: $dotnetExe"
 
-$output = & dotnet test $testProject --filter "FullyQualifiedName~$testFilter" --logger "console;verbosity=normal" 2>&1
+$output = & $dotnetExe test $testProject --filter "FullyQualifiedName~$testFilter" --logger "console;verbosity=normal" 2>&1
 $output | ForEach-Object { Write-Host $_ }
 $exitCode = $LASTEXITCODE
 
