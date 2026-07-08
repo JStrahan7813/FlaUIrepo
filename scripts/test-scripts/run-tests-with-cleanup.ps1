@@ -2,7 +2,7 @@
 param(
     [string]$TestProject = "tests/RW.Desktop.E2E/RW.Desktop.E2E.csproj",
     [string]$RunSettings = "tests/RW.Desktop.E2E/RW.Desktop.E2E.runsettings",
-    [string]$Configuration = "Release",
+    [string]$Configuration = "Debug",
     [string]$CleanupScript = "scripts/clean-between-tests.ps1",
     [ValidateSet("minimal", "normal", "detailed", "diagnostic")]
     [string]$ConsoleVerbosity = "detailed",
