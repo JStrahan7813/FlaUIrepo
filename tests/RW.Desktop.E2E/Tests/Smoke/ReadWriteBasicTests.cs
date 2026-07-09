@@ -72,6 +72,18 @@ public sealed class ReadWriteBasicTests : RwSharedReadAndWriteTestBase
         TestContext.WriteLine("Clicking Dictionary button...");
         toolbar.ClickDictionary();
 
+        TestContext.WriteLine("Checking for sign-in popup after Dictionary click...");
+        var signInAfterClick = toolbar.IsSignInButtonVisible(TimeSpan.FromSeconds(2));
+        if (signInAfterClick)
+        {
+            TestContext.WriteLine("[RW_E2E] SIGN-IN POPUP DETECTED after Dictionary click.");
+            TestContext.WriteLine("[RW_E2E] The license does not grant Dictionary feature access in this environment.");
+            TestContext.WriteLine("[RW_E2E] To fix on CI/CD: Use a license with Dictionary entitlements, or skip this test on build agents.");
+            throw new InvalidOperationException(
+                "Dictionary feature blocked by sign-in popup. "
+                + "The license or build agent configuration does not support Dictionary access without interactive sign-in.");
+        }
+
         TestContext.WriteLine("Waiting for Dictionary dialog...");
         var dictionaryWindow = ReadWriteDictionaryDialog.WaitUntilVisible(SharedReadAndWriteApp, Apps.Automation);
         Assert.That(dictionaryWindow.IsAvailable, Is.True);

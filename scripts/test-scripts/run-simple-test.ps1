@@ -63,7 +63,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host ""
-$output = & $dotnetExe test $testProject --filter "FullyQualifiedName~$testFilter" --logger "console;verbosity=normal" --no-build 2>&1
+$output = & $dotnetExe test $testProject -c Release --filter "FullyQualifiedName~$testFilter" --logger "console;verbosity=normal" --no-build 2>&1
 $output | ForEach-Object { Write-Host $_ }
 $exitCode = $LASTEXITCODE
 

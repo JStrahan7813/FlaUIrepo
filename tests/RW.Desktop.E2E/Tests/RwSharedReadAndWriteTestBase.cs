@@ -22,6 +22,10 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
     [SetUp]
     public void SetUpReadAndWritePerTest()
     {
+        // ADMIN PROFILE DIAGNOSTICS: Log where files are actually being copied
+        TestContext.Progress.WriteLine($"[RW_E2E] TEST CONTEXT: User={Environment.UserName}, Domain={Environment.UserDomainName}");
+        TestContext.Progress.WriteLine($"[RW_E2E] TEST APPDATA: {Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)}");
+        
         var fixturePath = RwConfiguration.ReadAndWriteLicenseFixturePath;
         var targetPath = RwConfiguration.ReadAndWriteUserLicensePath;
 
@@ -36,10 +40,50 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
             Assert.Ignore($"License fixture file was not found: {fixturePath}");
         }
 
+        TestContext.Progress.WriteLine($"[RW_E2E] COPYING LICENSE: Source={fixturePath}");
+        TestContext.Progress.WriteLine($"[RW_E2E] COPYING LICENSE: Target={targetPath}");
+        
         _licenseFixtureSession = RwLicenseFixtureSession.Inject(fixturePath, targetPath);
         var injectedExists = File.Exists(targetPath);
         TestContext.Progress.WriteLine(
-            $"[RW_E2E] License injected. Source='{fixturePath}' Target='{targetPath}' TargetExists={injectedExists}");
+            $"[RW_E2E] License injected. Target exists: {injectedExists}");
+        
+        if (!injectedExists)
+        {
+            TestContext.Progress.WriteLine($"[RW_E2E] ERROR: License file not found at target after injection!");
+            TestContext.Progress.WriteLine($"[RW_E2E] This may indicate the admin profile has a different APPDATA path.");
+            TestContext.Progress.WriteLine($"[RW_E2E] Target directory may not exist or be inaccessible.");
+            var targetDir = Path.GetDirectoryName(targetPath);
+            if (Directory.Exists(targetDir))
+            {
+                TestContext.Progress.WriteLine($"[RW_E2E] Target directory EXISTS: {targetDir}");
+                var filesInDir = Directory.GetFiles(targetDir, "*.*");
+                TestContext.Progress.WriteLine($"[RW_E2E] Files in target directory: {string.Join(", ", filesInDir.Select(Path.GetFileName))}");
+            }
+            else
+            {
+                TestContext.Progress.WriteLine($"[RW_E2E] Target directory DOES NOT EXIST: {targetDir}");
+            }
+        }
+        
+        // Debug: Log user profile state
+        var userProfilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Texthelp", "ReadAndWrite", "12");
+        if (Directory.Exists(userProfilePath))
+        {
+            TestContext.Progress.WriteLine($"[RW_E2E] Profile directory: {userProfilePath}");
+            var files = Directory.GetFiles(userProfilePath);
+            TestContext.Progress.WriteLine($"[RW_E2E] Files in profile: {string.Join(", ", files.Select(f => Path.GetFileName(f)))}");
+            foreach (var file in files)
+            {
+                var info = new FileInfo(file);
+                TestContext.Progress.WriteLine($"[RW_E2E]   {Path.GetFileName(file)} ({info.Length} bytes)");
+            }
+        }
+        else
+        {
+            TestContext.Progress.WriteLine($"[RW_E2E] Profile directory does not exist: {userProfilePath}");
+        }
+        
         AttachText("License Fixture Mapping", $"Source: {fixturePath}{Environment.NewLine}Target: {targetPath}");
 
         var settingsFixturePath = RwConfiguration.ReadAndWriteSettingsFixturePath;
@@ -95,6 +139,66 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
         try { windowBounds = window.BoundingRectangle.ToString(); } catch { windowBounds = "<unavailable>"; }
         TestContext.Progress.WriteLine(
             $"[RW_E2E] Toolbar wait result={toolbarVisible} WindowTitle='{windowTitle}' Bounds={windowBounds}");
+        
+        // ADMIN PROFILE DIAGNOSTICS: Check R&W process environment to see if it has different APPDATA
+        try
+        {
+            var rwProcessId = _readAndWriteApp.ProcessId;
+            var rwProcess = System.Diagnostics.Process.GetProcessById(rwProcessId);
+            TestContext.Progress.WriteLine($"[RW_E2E] R&W PROCESS: ID={rwProcessId}, Name={rwProcess.ProcessName}");
+            
+            // Try to read environment from R&W process (may not work on all systems)
+            // Alternative: check if license file exists in both test context and what R&W might see
+            var licensePath = RwConfiguration.ReadAndWriteUserLicensePath;
+            var licenseExists = File.Exists(licensePath);
+            TestContext.Progress.WriteLine($"[RW_E2E] R&W ENVIRONMENT: License file visible at {licensePath}? {licenseExists}");
+            
+            // If license doesn't exist, try to determine where R&W actually looks
+            if (!licenseExists)
+            {
+                // Check if file is in test user's profile but not visible to R&W process
+                var testAppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                var rwLicenseDir = Path.Combine(testAppData, "Texthelp", "ReadAndWrite", "12");
+                if (Directory.Exists(rwLicenseDir))
+                {
+                    TestContext.Progress.WriteLine($"[RW_E2E] WARNING: License directory exists but file missing: {rwLicenseDir}");
+                    var allFiles = Directory.GetFiles(rwLicenseDir, "*.*");
+                    TestContext.Progress.WriteLine($"[RW_E2E] Files in directory: {string.Join(", ", allFiles.Select(Path.GetFileName))}");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            TestContext.Progress.WriteLine($"[RW_E2E] R&W environment diagnostics failed: {ex.Message}");
+        }
+        
+        // Debug: Check R&W version and profile state after launch
+        try
+        {
+            var rwExe = RwConfiguration.ReadAndWriteExecutablePath;
+            if (File.Exists(rwExe))
+            {
+                var versionInfo = System.Diagnostics.FileVersionInfo.GetVersionInfo(rwExe);
+                TestContext.Progress.WriteLine($"[RW_E2E] DEBUG: R&W version: {versionInfo.FileVersion}");
+            }
+        }
+        catch (Exception ex)
+        {
+            TestContext.Progress.WriteLine($"[RW_E2E] DEBUG: Could not read R&W version: {ex.Message}");
+        }
+        
+        // Debug: Check profile state after R&W launched
+        if (Directory.Exists(userProfilePath))
+        {
+            var files = Directory.GetFiles(userProfilePath);
+            TestContext.Progress.WriteLine($"[RW_E2E] DEBUG: Profile after R&W launch - Files: {string.Join(", ", files.Select(f => Path.GetFileName(f)))}");
+            foreach (var file in files)
+            {
+                var info = new FileInfo(file);
+                TestContext.Progress.WriteLine($"[RW_E2E] DEBUG:   {Path.GetFileName(file)} ({info.Length} bytes, modified {info.LastWriteTime})");
+            }
+        }
+        
         Assert.That(toolbarVisible, Is.True, "Read&Write toolbar did not become visible.");
 
         var dictionaryButtonReady = toolbar.TryGetDictionaryButton(TimeSpan.FromSeconds(2)) is not null;

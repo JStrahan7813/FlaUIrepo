@@ -61,7 +61,7 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host ""
 Write-Host "============ Running Test ============" -ForegroundColor Cyan
-& $dotnetExe test $testProjectAbsolute --settings $runSettingsAbsolute --filter "FullyQualifiedName~$testFilter" --logger "console;verbosity=detailed" --no-build
+& $dotnetExe test $testProjectAbsolute -c Release --settings $runSettingsAbsolute --filter "FullyQualifiedName~$testFilter" --logger "console;verbosity=detailed" --no-build
 $exitCode = $LASTEXITCODE
 Write-Host "============ End Test ============" -ForegroundColor Cyan
 Write-Host ""

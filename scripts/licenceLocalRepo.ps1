@@ -19,6 +19,11 @@ if (-not [string]::IsNullOrWhiteSpace($LicenseFixturePath)) {
     $env:RW_E2E_LICENSE_FIXTURE_PATH = $defaultLicensePath
 }
 
+# Set RW_E2E_RW_LICENSE_FILE to the same path for bootstrap (used by RwLicenseBootstrap)
+if ([string]::IsNullOrWhiteSpace($env:RW_E2E_RW_LICENSE_FILE)) {
+    $env:RW_E2E_RW_LICENSE_FILE = $env:RW_E2E_LICENSE_FIXTURE_PATH
+}
+
 if (-not [string]::IsNullOrWhiteSpace($ProductCode)) {
     $env:RW_E2E_RW_PRODUCT_CODE = $ProductCode
 } elseif ([string]::IsNullOrWhiteSpace($env:RW_E2E_RW_PRODUCT_CODE)) {
@@ -32,6 +37,7 @@ if (-not [string]::IsNullOrWhiteSpace($SettingsFixturePath)) {
 }
 
 Write-Host "License path set to: $env:RW_E2E_LICENSE_FIXTURE_PATH"
+Write-Host "License bootstrap file set to: $env:RW_E2E_RW_LICENSE_FILE"
 Write-Host "Product code set to: $env:RW_E2E_RW_PRODUCT_CODE"
 Write-Host "Settings fixture path set to: $env:RW_E2E_SETTINGS_FIXTURE_PATH"
 
@@ -39,6 +45,12 @@ if (Test-Path $env:RW_E2E_LICENSE_FIXTURE_PATH) {
     Write-Host "License file found" -ForegroundColor Green
 } else {
     Write-Host "WARNING: License file not found at path" -ForegroundColor Yellow
+}
+
+if (Test-Path $env:RW_E2E_RW_LICENSE_FILE) {
+    Write-Host "License bootstrap file found" -ForegroundColor Green
+} else {
+    Write-Host "WARNING: License bootstrap file not found at path" -ForegroundColor Yellow
 }
 
 if (Test-Path $env:RW_E2E_SETTINGS_FIXTURE_PATH) {

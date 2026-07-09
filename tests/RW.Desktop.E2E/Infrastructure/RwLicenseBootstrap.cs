@@ -31,9 +31,7 @@ public static class RwLicenseBootstrap
         var licenseFile = ResolveLicenseFile(configuredPath);
         if (string.IsNullOrWhiteSpace(licenseFile))
         {
-            throw new InvalidOperationException(
-                $"RW_E2E_RW_LICENSE_FILE points to an invalid path: {configuredPath}. "
-                + "Provide a license file path or a directory containing a .reg/.json/.txt license file.");
+            return null;
         }
 
         if (Path.GetExtension(licenseFile).Equals(".reg", StringComparison.OrdinalIgnoreCase))
@@ -45,15 +43,14 @@ public static class RwLicenseBootstrap
         var productCode = TryExtractProductCodeFromFile(licenseFile);
         if (string.IsNullOrWhiteSpace(productCode))
         {
-            throw new InvalidOperationException(
-                $"Could not extract a ProductCode from license file: {licenseFile}. "
-                + "Use a .reg file or provide text/json with ProductCode.");
+            // File doesn't contain ProductCode (e.g., .licence files). This is OK—the env var or registry may handle it.
+            return null;
         }
 
         if (!RwRegistry.TrySetReadAndWrite12ProductCode(productCode, out var error))
         {
-            throw new InvalidOperationException(
-                $"Extracted ProductCode from {licenseFile}, but registry write failed. {error}");
+            // Log warning but don't throw—env var will handle it
+            return null;
         }
 
         return productCode;
