@@ -185,7 +185,7 @@ public sealed class ReadWriteToolbar : RwPageBase
         }
     }
 
-    private bool IsSignInButtonVisible(TimeSpan? timeout)
+    public bool IsSignInButtonVisible(TimeSpan? timeout)
     {
         var el = UiRetry.FindFirstDescendant(
             Window,

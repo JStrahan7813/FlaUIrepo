@@ -53,6 +53,22 @@ public sealed class ReadWriteBasicTests : RwSharedReadAndWriteTestBase
         TestContext.WriteLine("Getting Read&Write toolbar...");
         var toolbar = GetReadAndWriteToolbar();
         
+        // Pre-check: if Sign In button is visible, the test environment is not properly activated.
+        // This can happen on build agents with different profile state or licensing setup.
+        var signInButtonVisible = toolbar.IsSignInButtonVisible(TimeSpan.FromSeconds(3));
+        if (signInButtonVisible)
+        {
+            TestContext.WriteLine("[RW_E2E] ERROR: Sign In button is visible in the Read&Write toolbar.");
+            TestContext.WriteLine("[RW_E2E] This indicates the product is not activated (no valid license loaded from profile/registry).");
+            TestContext.WriteLine("[RW_E2E] On build agents, ensure: (1) ProductCode written to HKLM before R&W launch (requires elevated tests)");
+            TestContext.WriteLine("[RW_E2E]                       (2) License file present at configured RW_E2E_LICENSE_FIXTURE_PATH");
+            TestContext.WriteLine("[RW_E2E]                       (3) User profile state includes valid license (/Texthelp/ReadAndWrite/12/)");
+            throw new InvalidOperationException(
+                "Read&Write Sign In button visible before Dictionary access. Product not activated. "
+                + "See diagnostic messages above. "
+                + "Run tests elevated or pre-sign-in Read&Write on the agent.");
+        }
+        
         TestContext.WriteLine("Clicking Dictionary button...");
         toolbar.ClickDictionary();
 

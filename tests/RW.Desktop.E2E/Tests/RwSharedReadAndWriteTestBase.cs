@@ -60,12 +60,18 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
         }
 
         var configuredProductCode = RwConfiguration.ReadAndWriteProductCode;
-        if (!string.IsNullOrWhiteSpace(configuredProductCode)
-            && !RwRegistry.TrySetReadAndWrite12ProductCode(configuredProductCode, out var writeError))
+        if (!string.IsNullOrWhiteSpace(configuredProductCode))
         {
-            throw new InvalidOperationException(
-                "RW_E2E_RW_PRODUCT_CODE is set but writing HKLM\\SOFTWARE\\WOW6432Node\\Texthelp\\ReadAndWrite12\\ProductCode failed. "
-                + writeError);
+            if (!RwRegistry.TrySetReadAndWrite12ProductCode(configuredProductCode, out var writeError))
+            {
+                TestContext.Progress.WriteLine(
+                    $"[RW_E2E] WARNING: Could not write ProductCode to HKLM registry: {writeError}. "
+                    + "Some features (like Dictionary) may require sign-in. Run tests elevated or provide RW_E2E_RW_LICENSE_FILE with a .reg import instead.");
+            }
+            else
+            {
+                TestContext.Progress.WriteLine($"[RW_E2E] ProductCode written to registry: {configuredProductCode}");
+            }
         }
 
         // Ensure RW starts with the just-injected state.

@@ -54,7 +54,16 @@ $testFilter = "ReadWriteBasicTests.ReadAndWrite_MainWindow_IsAvailable"
 Write-Host "Running simple toolbar availability test..."
 Write-Host "Using dotnet: $dotnetExe"
 
-$output = & $dotnetExe test $testProject --filter "FullyQualifiedName~$testFilter" --logger "console;verbosity=normal" 2>&1
+Write-Host ""
+Write-Host "Building test project (Release)..."
+& $dotnetExe build $testProject -c Release
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Build failed" -ForegroundColor Red
+    exit 1
+}
+
+Write-Host ""
+$output = & $dotnetExe test $testProject --filter "FullyQualifiedName~$testFilter" --logger "console;verbosity=normal" --no-build 2>&1
 $output | ForEach-Object { Write-Host $_ }
 $exitCode = $LASTEXITCODE
 
