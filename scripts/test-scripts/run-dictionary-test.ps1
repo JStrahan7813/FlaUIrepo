@@ -1,5 +1,36 @@
 # Run the Dictionary test
 
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+function Resolve-DotnetExecutable {
+    $dotnetCommand = Get-Command dotnet -ErrorAction SilentlyContinue
+    if ($dotnetCommand) {
+        return $dotnetCommand.Source
+    }
+
+    $candidates = @()
+
+    if ($env:DOTNET_ROOT) {
+        $candidates += (Join-Path $env:DOTNET_ROOT "dotnet.exe")
+    }
+
+    $candidates += @(
+        (Join-Path ${env:ProgramFiles} "dotnet\dotnet.exe"),
+        (Join-Path ${env:ProgramFiles(x86)} "dotnet\dotnet.exe")
+    )
+
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path $candidate)) {
+            return $candidate
+        }
+    }
+
+    throw "dotnet CLI was not found. Ensure .NET SDK is installed and available on PATH, or set DOTNET_ROOT."
+}
+
+$dotnetExe = Resolve-DotnetExecutable
+
 # Ensure Read&Write is fully closed
 Get-Process -Name "ReadAndWrite" -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 2
@@ -8,11 +39,13 @@ Start-Sleep -Seconds 2
 & "$PSScriptRoot\..\licenceLocalRepo.ps1"
 
 $testProject = "$PSScriptRoot\..\..\tests\RW.Desktop.E2E\RW.Desktop.E2E.csproj"
+$runSettings = "$PSScriptRoot\..\..\tests\RW.Desktop.E2E\RW.Desktop.E2E.runsettings"
 $testFilter = "ReadWriteBasicTests.Notepad_SelectWord_DictionaryToolbar_OpensDictionaryDialog"
 
 Write-Host "Running Dictionary test..."
+Write-Host "Using dotnet: $dotnetExe"
 
-$output = & dotnet test $testProject --filter "FullyQualifiedName~$testFilter" --logger "console;verbosity=detailed" 2>&1
+$output = & $dotnetExe test $testProject --settings $runSettings --filter "FullyQualifiedName~$testFilter" --logger "console;verbosity=detailed" 2>&1
 $output | ForEach-Object { Write-Host $_ }
 $exitCode = $LASTEXITCODE
 

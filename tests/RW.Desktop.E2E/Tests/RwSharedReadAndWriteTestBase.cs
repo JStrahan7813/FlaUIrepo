@@ -50,6 +50,24 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
             AttachText("Settings Fixture Mapping", $"Source: {settingsFixturePath}{Environment.NewLine}Target: {settingsTargetPath}");
         }
 
+        // Bootstrap license activation before startup so tool windows (for example Dictionary)
+        // do not switch to a sign-in flow on clean agents.
+        var bootstrappedProductCode = RwLicenseBootstrap.ApplyFromConfiguredFile();
+        if (!string.IsNullOrWhiteSpace(bootstrappedProductCode))
+        {
+            TestContext.Progress.WriteLine(
+                $"[RW_E2E] Product code bootstrapped from RW_E2E_RW_LICENSE_FILE: {bootstrappedProductCode}");
+        }
+
+        var configuredProductCode = RwConfiguration.ReadAndWriteProductCode;
+        if (!string.IsNullOrWhiteSpace(configuredProductCode)
+            && !RwRegistry.TrySetReadAndWrite12ProductCode(configuredProductCode, out var writeError))
+        {
+            throw new InvalidOperationException(
+                "RW_E2E_RW_PRODUCT_CODE is set but writing HKLM\\SOFTWARE\\WOW6432Node\\Texthelp\\ReadAndWrite12\\ProductCode failed. "
+                + writeError);
+        }
+
         // Ensure RW starts with the just-injected state.
         RwProcessLookup.KillIfRunning(RwConfiguration.ReadAndWriteProcessName);
         WaitForPostCleanupStability();
