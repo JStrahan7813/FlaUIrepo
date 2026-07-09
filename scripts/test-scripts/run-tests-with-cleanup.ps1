@@ -111,7 +111,26 @@ function Resolve-DotnetExecutable {
 $resolvedTestProject = Resolve-RepoPath -PathValue $TestProject
 $resolvedRunSettings = Resolve-RepoPath -PathValue $RunSettings
 $resolvedCleanupScript = Resolve-RepoPath -PathValue $CleanupScript
+$resolvedLicenseBootstrapScript = Resolve-RepoPath -PathValue "scripts/licenceLocalRepo.ps1"
 $dotnetExe = Resolve-DotnetExecutable
+
+Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Initializing RW test environment..." -ForegroundColor Yellow
+& $resolvedLicenseBootstrapScript
+$bootstrapExitCode = if (Get-Variable -Name LASTEXITCODE -ErrorAction SilentlyContinue) {
+    $LASTEXITCODE
+} else {
+    0
+}
+if ($bootstrapExitCode -ne 0) {
+    throw "license/bootstrap environment setup failed with exit code $bootstrapExitCode"
+}
+
+if ([string]::IsNullOrWhiteSpace($env:RW_E2E_RW_EXECUTABLE)) {
+    Write-Warning "RW_E2E_RW_EXECUTABLE is still unset after environment bootstrap. Tests may skip if default install path is unavailable."
+} else {
+    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] RW executable: $env:RW_E2E_RW_EXECUTABLE" -ForegroundColor DarkGray
+}
+Write-Host "[$(Get-Date -Format 'HH:mm:ss')] RW test environment initialized" -ForegroundColor Green
 
 if (-not $SkipBuild) {
     Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Building test project ($Configuration) before running filtered tests..." -ForegroundColor Yellow

@@ -31,12 +31,27 @@ function Resolve-DotnetExecutable {
 
 $dotnetExe = Resolve-DotnetExecutable
 
+# Initialize RW test environment in-process so env vars persist.
+$licenseBootstrapScript = (Resolve-Path (Join-Path $PSScriptRoot "..\licenceLocalRepo.ps1")).Path
+& $licenseBootstrapScript
+$bootstrapExitCode = if (Get-Variable -Name LASTEXITCODE -ErrorAction SilentlyContinue) {
+    $LASTEXITCODE
+} else {
+    0
+}
+if ($bootstrapExitCode -ne 0) {
+    throw "license/bootstrap environment setup failed with exit code $bootstrapExitCode"
+}
+
+if ([string]::IsNullOrWhiteSpace($env:RW_E2E_RW_EXECUTABLE)) {
+    Write-Warning "RW_E2E_RW_EXECUTABLE is still unset after environment bootstrap. Tests may skip if default install path is unavailable."
+} else {
+    Write-Host "RW executable: $env:RW_E2E_RW_EXECUTABLE" -ForegroundColor DarkGray
+}
+
 # Ensure Read&Write is fully closed
 Get-Process -Name "ReadAndWrite" -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 2
-
-# Set up license path
-& "$PSScriptRoot\..\licenceLocalRepo.ps1"
 
 $testProject = "$PSScriptRoot\..\..\tests\RW.Desktop.E2E\RW.Desktop.E2E.csproj"
 $runSettings = "$PSScriptRoot\..\..\tests\RW.Desktop.E2E\RW.Desktop.E2E.runsettings"

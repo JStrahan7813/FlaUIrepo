@@ -45,8 +45,23 @@ Run the agent in interactive mode (autologon user) instead of a service account 
 $dotnetExe = Resolve-DotnetExecutable
 Assert-InteractiveDesktop
 
-# Set up license path
-& "$PSScriptRoot\..\licenceLocalRepo.ps1"
+# Initialize RW test environment in-process so env vars persist.
+$licenseBootstrapScript = (Resolve-Path (Join-Path $PSScriptRoot "..\licenceLocalRepo.ps1")).Path
+& $licenseBootstrapScript
+$bootstrapExitCode = if (Get-Variable -Name LASTEXITCODE -ErrorAction SilentlyContinue) {
+    $LASTEXITCODE
+} else {
+    0
+}
+if ($bootstrapExitCode -ne 0) {
+    throw "license/bootstrap environment setup failed with exit code $bootstrapExitCode"
+}
+
+if ([string]::IsNullOrWhiteSpace($env:RW_E2E_RW_EXECUTABLE)) {
+    Write-Warning "RW_E2E_RW_EXECUTABLE is still unset after environment bootstrap. Tests may skip if default install path is unavailable."
+} else {
+    Write-Host "RW executable: $env:RW_E2E_RW_EXECUTABLE" -ForegroundColor DarkGray
+}
 
 $testProject = "$PSScriptRoot\..\..\tests\RW.Desktop.E2E\RW.Desktop.E2E.csproj"
 $testFilter = "ReadWriteBasicTests.ReadAndWrite_MainWindow_IsAvailable"
