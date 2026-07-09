@@ -10,6 +10,7 @@ param(
     [string[]]$TestFilters,
     [string[]]$AdditionalDotnetArgs,
     [bool]$TreatSkippedAsFailure = $true,
+    [switch]$SkipBuild,
     [switch]$NoInitialCleanup,
     [switch]$StopOnFirstFailure,
     [switch]$ContinueOnError,
@@ -81,9 +82,44 @@ function Invoke-ExternalPsScript {
     }
 }
 
+function Resolve-DotnetExecutable {
+    $dotnetCommand = Get-Command dotnet -ErrorAction SilentlyContinue
+    if ($dotnetCommand) {
+        return $dotnetCommand.Source
+    }
+
+    $candidates = @()
+
+    if ($env:DOTNET_ROOT) {
+        $candidates += (Join-Path $env:DOTNET_ROOT "dotnet.exe")
+    }
+
+    $candidates += @(
+        (Join-Path ${env:ProgramFiles} "dotnet\dotnet.exe"),
+        (Join-Path ${env:ProgramFiles(x86)} "dotnet\dotnet.exe")
+    )
+
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path $candidate)) {
+            return $candidate
+        }
+    }
+
+    throw "dotnet CLI was not found. Ensure .NET SDK is installed and available on PATH, or set DOTNET_ROOT."
+}
+
 $resolvedTestProject = Resolve-RepoPath -PathValue $TestProject
 $resolvedRunSettings = Resolve-RepoPath -PathValue $RunSettings
 $resolvedCleanupScript = Resolve-RepoPath -PathValue $CleanupScript
+$dotnetExe = Resolve-DotnetExecutable
+
+if (-not $SkipBuild) {
+    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Building test project ($Configuration) before running filtered tests..." -ForegroundColor Yellow
+    & $dotnetExe build $resolvedTestProject -c $Configuration
+    if ($LASTEXITCODE -ne 0) {
+        throw "dotnet build failed with exit code $LASTEXITCODE"
+    }
+}
 
 $allFilters = New-Object System.Collections.Generic.List[string]
 
@@ -151,7 +187,7 @@ for ($i = 0; $i -lt $total; $i++) {
     $savedPreference = $ErrorActionPreference
     try {
         $ErrorActionPreference = "Continue"
-        $output = & dotnet @dotnetArgs 2>&1
+        $output = & $dotnetExe @dotnetArgs 2>&1
         $exitCode = $LASTEXITCODE
     }
     finally {
