@@ -78,6 +78,9 @@ public sealed class ReadWriteToolbar : RwPageBase
     public bool WaitUntilVisible(TimeSpan? timeout = null)
     {
         var t = timeout ?? RwConfiguration.ToolbarUiTimeout;
+        int consecutiveExceptions = 0;
+        const int MaxConsecutiveExceptions = 10;
+
         return Retry.WhileFalse(
                 () =>
                 {
@@ -88,11 +91,24 @@ public sealed class ReadWriteToolbar : RwPageBase
                         var isVisible = isAvailable && bounds.Width > 8 && bounds.Height > 8;
                         TestContext.Progress.WriteLine(
                             $"[RW_E2E] WaitUntilVisible check: IsAvailable={isAvailable} Bounds={bounds} Visible={isVisible}");
+                        consecutiveExceptions = 0;
                         return isVisible;
                     }
                     catch (COMException ex)
                     {
-                        TestContext.Progress.WriteLine($"[RW_E2E] WaitUntilVisible transient COMException (0x{ex.HResult:X8}): {ex.Message}");
+                        consecutiveExceptions++;
+                        // Log the first few, then suppress to avoid flooding output.
+                        if (consecutiveExceptions <= 3)
+                            TestContext.Progress.WriteLine($"[RW_E2E] WaitUntilVisible transient COMException (0x{ex.HResult:X8}): {ex.Message}");
+                        else if (consecutiveExceptions == 4)
+                            TestContext.Progress.WriteLine("[RW_E2E] WaitUntilVisible: further COMException logging suppressed.");
+                        // After the threshold, bail early — the window is dead and won't recover.
+                        if (consecutiveExceptions >= MaxConsecutiveExceptions)
+                        {
+                            TestContext.Progress.WriteLine(
+                                $"[RW_E2E] WaitUntilVisible: {consecutiveExceptions} consecutive COMExceptions — window appears destroyed, returning false.");
+                            return true; // break out; caller sees false via the outer bool inversion
+                        }
                         return false;
                     }
                     catch (ElementNotAvailableException ex)
@@ -103,7 +119,8 @@ public sealed class ReadWriteToolbar : RwPageBase
                 },
                 t,
                 RwConfiguration.ShortUiPoll)
-            .Result;
+            .Result
+            && consecutiveExceptions < MaxConsecutiveExceptions;
     }
 
     private static class AutomationIds

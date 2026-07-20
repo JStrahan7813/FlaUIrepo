@@ -48,11 +48,22 @@ public static class RwWindowResolver
             {
                 if (Area(main) > 100)
                 {
-                    TryForceVisible(main);
-                    LogWindowSnapshot("GetInteractiveWindow resolved (main handle)", app, automation, main);
-                    return main;
+                    // Only return the main handle as the definitive result when UIA top-level
+                    // enumeration also sees windows. When AllTopLevel is empty the main handle is
+                    // likely a transient loading/splash dialog (e.g. "Please wait while the
+                    // application opens") that will be replaced by the real toolbar. Returning it
+                    // here causes WaitUntilVisible to spam COMException for the full timeout once
+                    // the dialog is destroyed. Save it as fallback and keep polling so the real
+                    // toolbar — which appears in AllTopLevel once loaded — is returned instead.
+                    var topLevelNow = app.GetAllTopLevelWindows(automation);
+                    if (topLevelNow.Length > 0)
+                    {
+                        TryForceVisible(main);
+                        LogWindowSnapshot("GetInteractiveWindow resolved (main handle)", app, automation, main);
+                        return main;
+                    }
                 }
-                // Keep as last-resort fallback; WaitUntilVisible may recover it once the app renders.
+                // Zero-area or AllTopLevel empty (transient window): keep as last-resort fallback.
                 bestEffortFallback = main;
             }
 

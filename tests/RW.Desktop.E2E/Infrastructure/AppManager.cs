@@ -88,6 +88,12 @@ public sealed class AppManager : IDisposable
             throw new InvalidOperationException(
                 "Notepad executable was not found. Set RW_E2E_NOTEPAD_EXE to an explicit path on this agent.");
 
+        // Snapshot existing Notepad PIDs before launch so we can distinguish the newly created
+        // process from any already-running instance (important on Windows 11 where Notepad can
+        // reuse an existing process and the launcher stub exits immediately).
+        var existingPids = new HashSet<int>(
+            Process.GetProcessesByName("Notepad").Select(p => p.Id));
+
         var launched = Process.Start(new ProcessStartInfo
         {
             FileName = notepadPath,
@@ -97,7 +103,7 @@ public sealed class AppManager : IDisposable
         var launchedPid = launched?.Id;
 
         var app = Retry.WhileNull(
-                () => TryAttachNotepadWithMainWindow(launchedPid),
+                () => TryAttachNotepadWithMainWindow(launchedPid, existingPids),
                 RwConfiguration.NotepadLaunchTimeout,
                 TimeSpan.FromMilliseconds(200))
             .Result;
@@ -170,8 +176,9 @@ public sealed class AppManager : IDisposable
         return best;
     }
 
-    private static Application? TryAttachNotepadWithMainWindow(int? launchedPid)
+    private static Application? TryAttachNotepadWithMainWindow(int? launchedPid, HashSet<int>? existingPids = null)
     {
+        // First preference: the directly launched PID is still alive with a window.
         if (launchedPid is int pid)
         {
             try
@@ -186,6 +193,30 @@ public sealed class AppManager : IDisposable
             }
         }
 
+        // Second preference: a NEW Notepad process (not in the pre-launch snapshot) with a main window.
+        // This handles Windows 11 where the launcher stub exits and a fresh process is created.
+        if (existingPids is not null)
+        {
+            foreach (var process in Process.GetProcessesByName("Notepad"))
+            {
+                try
+                {
+                    if (process.MainWindowHandle == IntPtr.Zero || process.HasExited)
+                        continue;
+                    if (existingPids.Contains(process.Id))
+                        continue;
+
+                    return Application.Attach(process.Id);
+                }
+                catch
+                {
+                    // Process may exit between enumeration and attach.
+                }
+            }
+        }
+
+        // Last resort: any Notepad process with a main window. Used when no snapshot was taken,
+        // or when Windows 11 added a tab to an already-running process (same PID, new window).
         foreach (var process in Process.GetProcessesByName("Notepad"))
         {
             try
