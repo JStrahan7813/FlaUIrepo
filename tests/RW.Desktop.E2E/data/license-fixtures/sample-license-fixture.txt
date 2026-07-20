@@ -1,2 +1,0 @@
-Replace this file with your real license fixture data file.
-This placeholder is only here so the folder exists in source control.
