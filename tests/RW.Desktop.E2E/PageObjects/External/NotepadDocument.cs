@@ -76,7 +76,16 @@ public sealed class NotepadDocument : RwPageBase
         surface.Focus();
 
         // Ask Notepad for a new tab/document (Windows 11 tabbed Notepad).
-        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_N);
+        // Best-effort: SendInput may be denied on CI agents (UIPI/security policy); clearing the
+        // current document is sufficient either way.
+        try
+        {
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_N);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Swallow — fall through to clearing the existing document below.
+        }
 
         // Whether a new tab opened or not, ensure the active document is blank.
         ClearActiveDocumentText();
@@ -139,15 +148,45 @@ public sealed class NotepadDocument : RwPageBase
         Focus();
         var surface = GetTextSurface();
         surface.Focus();
+
+        // Prefer UIA text-range selection — does not use SendInput so works on restricted CI agents.
+        try
+        {
+            if (surface.Patterns.Text.IsSupported)
+            {
+                surface.Patterns.Text.Pattern.DocumentRange.Select();
+                return;
+            }
+        }
+        catch
+        {
+            // Text pattern unavailable; fall through to keyboard.
+        }
+
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
     }
 
-    /// <summary>Clears text in the active document using Ctrl+A then Delete.</summary>
+    /// <summary>Clears text in the active document using UIA SetValue where available, else Ctrl+A then Delete.</summary>
     public void ClearActiveDocumentText()
     {
         Focus();
         var surface = GetTextSurface();
         surface.Focus();
+
+        // Prefer UIA SetValue — does not use SendInput so works on restricted CI agents.
+        try
+        {
+            if (surface.Patterns.Value.IsSupported)
+            {
+                surface.Patterns.Value.Pattern.SetValue(string.Empty);
+                return;
+            }
+        }
+        catch
+        {
+            // Value pattern unavailable; fall through to keyboard.
+        }
+
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
         Keyboard.Type(VirtualKeyShort.DELETE);
     }
