@@ -9,7 +9,7 @@ param(
 # 1) Explicit script parameter
 # 2) Existing RW_E2E_LICENSE_FIXTURE_PATH from caller/pipeline
 # 3) Local default fixture path for developer runs
-$defaultLicensePath = "$PSScriptRoot\..\tests\RW.Desktop.E2E\data\license-fixtures\Licence_Files\DQ43VUK9_WP_UK_Single_Perpetual_New.licence"
+$defaultLicensePath = "$PSScriptRoot\..\tests\RW.Desktop.E2E\data\license-fixtures\ReadAndWrite.licence"
 $defaultProductCode = "7QFZ9AUY"
 $defaultSettingsPath = "$PSScriptRoot\..\tests\RW.Desktop.E2E\data\license-fixtures\Settings_Files\UK_Workplace_RWSettings.xml"
 $defaultRwExecutablePath = "$PSScriptRoot\..\installers\RWBuildOutput\ReadAndWrite.exe"
