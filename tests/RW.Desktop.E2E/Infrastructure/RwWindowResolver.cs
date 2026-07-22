@@ -55,7 +55,17 @@ public static class RwWindowResolver
                     // here causes WaitUntilVisible to spam COMException for the full timeout once
                     // the dialog is destroyed. Save it as fallback and keep polling so the real
                     // toolbar — which appears in AllTopLevel once loaded — is returned instead.
-                    var topLevelNow = app.GetAllTopLevelWindows(automation);
+                    Window[] topLevelNow;
+                    try
+                    {
+                        topLevelNow = app.GetAllTopLevelWindows(automation);
+                    }
+                    catch
+                    {
+                        // UIA provider may time out (COMException 0x80131505) while the app is
+                        // still initialising. Treat as empty — keep polling.
+                        topLevelNow = [];
+                    }
                     if (topLevelNow.Length > 0)
                     {
                         TryForceVisible(main);
