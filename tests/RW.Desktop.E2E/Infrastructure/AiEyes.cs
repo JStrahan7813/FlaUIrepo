@@ -1,0 +1,231 @@
+using System.Drawing.Imaging;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using FlaUI.Core.AutomationElements;
+using NUnit.Framework;
+
+namespace RW.Desktop.E2E.Infrastructure;
+
+/// <summary>
+/// Vision QA via OpenAI Chat Completions (same model and message shape as <c>exampleJS/aiFunctions.ts</c>):
+/// capture a FlaUI element as PNG, send it with a question, then assert the reply contains an expected substring (e.g. <c>Yes</c> or <c>No</c>).
+/// Set <c>OPENAI_API_KEY</c> or <c>gptKey</c> (see <see cref="RwConfiguration.OpenAiApiKey"/>).
+/// </summary>
+public static class AiEyes 
+{
+    private static readonly HttpClient Http = new()
+    {
+        Timeout = TimeSpan.FromMinutes(2),
+    };
+
+    private const string ChatCompletionsUrl = "https://api.openai.com/v1/chat/completions";
+
+    /// <summary>
+    /// Captures <paramref name="element"/> as PNG and writes it under <c>tests/RW.Desktop.E2E/screenshots/</c>.
+    /// Returns the full output path.
+    /// </summary>
+    public static string CaptureOnly(AutomationElement element, string imageFileName)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        if (string.IsNullOrWhiteSpace(imageFileName))
+            throw new ArgumentException("Image file name is required.", nameof(imageFileName));
+
+        try
+        {
+            element.Focus();
+        }
+        catch
+        {
+            // Focus is best-effort.
+        }
+
+        using var bitmap = element.Capture();
+        var outputDir = ResolveScreenshotOutputDirectory();
+        Directory.CreateDirectory(outputDir);
+        var outPath = Path.Combine(outputDir, imageFileName);
+        bitmap.Save(outPath, ImageFormat.Png);
+        return outPath;
+    }
+
+    /// <summary>
+    /// Sends a PNG (base64) to the vision model and returns the assistant message text, or <c>null</c> on failure.
+    /// </summary>
+    public static async Task<string?> AskAboutImageAsync(
+        string imageBase64Png,
+        string question,
+        double temperature,
+        string imageDetail,
+        CancellationToken cancellationToken = default)
+    {
+        var apiKey = RwConfiguration.OpenAiApiKey;
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return null;
+
+        var detail = NormalizeDetail(imageDetail);
+        using var doc = BuildChatCompletionDocument(imageBase64Png, question, temperature, detail);
+        using var content = new StringContent(doc.RootElement.GetRawText(), Encoding.UTF8, "application/json");
+        using var request = new HttpRequestMessage(HttpMethod.Post, ChatCompletionsUrl);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
+        request.Content = content;
+
+        using var response = await Http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"OpenAI API returned {(int)response.StatusCode}: {body}");
+
+        using var parsed = JsonDocument.Parse(body);
+        var root = parsed.RootElement;
+        if (!root.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0)
+            return null;
+        var first = choices[0];
+        if (!first.TryGetProperty("message", out var message))
+            return null;
+        if (!message.TryGetProperty("content", out var contentEl))
+            return null;
+        return contentEl.GetString();
+    }
+
+    /// <summary>
+    /// Captures <paramref name="element"/> as PNG, writes <paramref name="imageFileName"/> under
+    /// <c>tests/RW.Desktop.E2E/screenshots/</c> for manual review.
+    /// Then asks the vision model <paramref name="prompt"/> and asserts the response contains <paramref name="responseMustContain"/> (e.g. <c>Yes</c>).
+    /// </summary>
+    public static async Task CheckAsync(
+        AutomationElement element,
+        string prompt,
+        string responseMustContain,
+        string imageFileName,
+        double temperature,
+        string imageDetail,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        if (string.IsNullOrWhiteSpace(prompt))
+            throw new ArgumentException("Prompt is required.", nameof(prompt));
+        if (string.IsNullOrWhiteSpace(imageFileName))
+            throw new ArgumentException("Image file name is required.", nameof(imageFileName));
+
+        if (string.IsNullOrWhiteSpace(RwConfiguration.OpenAiApiKey))
+        {
+            Assert.Ignore(
+                "OpenAI API key not set. Set gptKey or OPENAI_API_KEY (Windows user/machine env is supported).");
+        }
+
+        try
+        {
+            element.Focus();
+        }
+        catch
+        {
+            // Focus is best-effort (some hosts do not support it); capture still works if visible.
+        }
+
+        using var bitmap = element.Capture();
+        byte[] pngBytes;
+        using (var ms = new MemoryStream())
+        {
+            bitmap.Save(ms, ImageFormat.Png);
+            pngBytes = ms.ToArray();
+        }
+
+        var outputDir = ResolveScreenshotOutputDirectory();
+        Directory.CreateDirectory(outputDir);
+        var outPath = Path.Combine(outputDir, imageFileName);
+        await File.WriteAllBytesAsync(outPath, pngBytes, cancellationToken).ConfigureAwait(false);
+
+        var imageBase64 = Convert.ToBase64String(pngBytes);
+        if (imageBase64.Length < 100)
+        {
+            throw new InvalidOperationException(
+                "aiEyesCheck: screenshot produced empty or tiny image; check element visibility and bounding rectangle.");
+        }
+
+        var aiResponse = await AskAboutImageAsync(imageBase64, prompt, temperature, imageDetail, cancellationToken)
+            .ConfigureAwait(false);
+
+        TestContext.WriteLine($"[AiEyes] AI response: {aiResponse ?? "(null)"}");
+
+        if (string.IsNullOrWhiteSpace(aiResponse))
+            Assert.Fail("AI response was empty or API key was missing.");
+
+        Assert.That(aiResponse, Does.Contain(responseMustContain));
+    }
+
+    private static string NormalizeDetail(string imageDetail)
+    {
+        if (imageDetail.Equals("low", StringComparison.OrdinalIgnoreCase)
+            || imageDetail.Equals("high", StringComparison.OrdinalIgnoreCase)
+            || imageDetail.Equals("auto", StringComparison.OrdinalIgnoreCase))
+            return imageDetail.ToLowerInvariant();
+        return "high";
+    }
+
+    private static JsonDocument BuildChatCompletionDocument(
+        string imageBase64Png,
+        string question,
+        double temperature,
+        string detail)
+    {
+        var systemText =
+            "You are a QA vision assistant. The user message includes a PNG image (base64). You must analyze that image and answer the question. When asked yes/no, start your answer with Yes or No. Never claim you cannot see the image if a valid image was provided.";
+
+        using var buffer = new MemoryStream(512 + imageBase64Png.Length);
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("model", "gpt-4o-mini");
+            writer.WriteNumber("temperature", temperature);
+            writer.WriteNumber("max_tokens", 1500);
+            writer.WritePropertyName("messages");
+            writer.WriteStartArray();
+
+            writer.WriteStartObject();
+            writer.WriteString("role", "system");
+            writer.WriteString("content", systemText);
+            writer.WriteEndObject();
+
+            writer.WriteStartObject();
+            writer.WriteString("role", "user");
+            writer.WritePropertyName("content");
+            writer.WriteStartArray();
+
+            writer.WriteStartObject();
+            writer.WriteString("type", "text");
+            writer.WriteString("text", question);
+            writer.WriteEndObject();
+
+            writer.WriteStartObject();
+            writer.WriteString("type", "image_url");
+            writer.WritePropertyName("image_url");
+            writer.WriteStartObject();
+            writer.WriteString("detail", detail);
+            writer.WriteString("url", "data:image/png;base64," + imageBase64Png);
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+
+        return JsonDocument.Parse(buffer.ToArray());
+    }
+
+    private static string ResolveScreenshotOutputDirectory()
+    {
+        try
+        {
+            // AppContext.BaseDirectory is typically tests/RW.Desktop.E2E/bin/<Config>/net8.0-windows/
+            // so three parents reaches tests/RW.Desktop.E2E.
+            var projectDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", ".."));
+            return Path.Combine(projectDir, "screenshots");
+        }
+        catch
+        {
+            return Path.Combine(AppContext.BaseDirectory, "screenshots");
+        }
+    }
+}

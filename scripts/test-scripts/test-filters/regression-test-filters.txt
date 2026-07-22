@@ -1,0 +1,4 @@
+# One FullyQualifiedName fragment per line.
+# Lines starting with # are ignored.
+# Add broader, longer-running regression scenarios here.
+ReadWriteBasicTests.Notepad_SelectWord_DictionaryToolbar_OpensDictionaryDialog

@@ -1,0 +1,4 @@
+# One FullyQualifiedName fragment per line.
+# Lines starting with # are ignored.
+ReadWriteBasicTests.ReadAndWrite_MainWindow_IsAvailable
+ReadWriteBasicTests.Notepad_SelectWord_DictionaryToolbar_OpensDictionaryDialog

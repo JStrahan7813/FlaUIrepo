@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+    <configSections>
+    </configSections>
+    <startup> 
+        <supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.6"/>
+    </startup>
+  <appSettings>
+    <add key="Environment" value="DEV"/>
+    <add key="S_H" value="xXKIwtFCiiW8l8sm9Ah3ZO1ZaX/bJRaOdIobTNANr84="/>
+    <add key="S_U" value="4c/mE/mrsWc4Zj/tYWu8w9dwlw3CQjDA7wumeihRMPY="/>
+    <add key="S_P" value="ZfxE3dh+BLRZ7L5z/tbGozKxkI+rEpJMm2FQkTZ/0E0="/>
+    <add key="ScreenMaskWordVersionSwitch" value="16.0.7000.0"/>
+    <add key="CheckItUnderlineAdjustmentWordVersionSwitch" value="16.0.12827.0"/>
+    <add key ="Login" value="1"/>
+  </appSettings>
+  <system.net>
+    <defaultProxy enabled="true" useDefaultCredentials="true">
+      <proxy usesystemdefault="True" bypassonlocal="True" />
+    </defaultProxy>
+  </system.net>
+</configuration>
