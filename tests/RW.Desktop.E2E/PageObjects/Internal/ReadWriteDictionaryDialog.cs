@@ -44,21 +44,53 @@ public static class ReadWriteDictionaryDialog
     {
         var t = timeout ?? RwConfiguration.DefaultUiTimeout;
 
-        // Try an Edit/text-input element first (search box at the top of the panel).
-        var edit = UiRetry.FindFirstDescendant(
-            dictionaryWindow,
-            cf => cf.ByControlType(ControlType.Edit),
-            TimeSpan.FromSeconds(5));
-        if (edit is not null)
-        {
-            try
-            {
-                if (edit.Patterns.Value.IsSupported)
-                    return edit.Patterns.Value.Pattern.Value.Value?.Trim();
-                return edit.AsTextBox()?.Text?.Trim();
-            }
-            catch { }
-        }
+        // The search box is AutomationId='txtWord'. Wait for RW to populate it with the
+        // looked-up word (it is empty until the Dictionary finishes its lookup).
+        var editValue = Retry.WhileNull(
+                () =>
+                {
+                    try
+                    {
+                        // Try the known search-box AutomationId first.
+                        var byId = dictionaryWindow.FindFirstDescendant(
+                            cf => cf.ByAutomationId("txtWord"));
+                        if (byId is not null)
+                        {
+                            string? v = null;
+                            if (byId.Patterns.Value.IsSupported)
+                                v = byId.Patterns.Value.Pattern.Value.Value?.Trim();
+                            else
+                                v = byId.AsTextBox()?.Text?.Trim();
+                            if (!string.IsNullOrEmpty(v))
+                                return v;
+                        }
+
+                        // Fallback: any Edit whose value does not look like an internal ID.
+                        var edits = dictionaryWindow.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit));
+                        foreach (var edit in edits)
+                        {
+                            try
+                            {
+                                string? v = null;
+                                if (edit.Patterns.Value.IsSupported)
+                                    v = edit.Patterns.Value.Pattern.Value.Value?.Trim();
+                                else
+                                    v = edit.AsTextBox()?.Text?.Trim();
+                                if (!string.IsNullOrEmpty(v) && !v.StartsWith("_"))
+                                    return v;
+                            }
+                            catch { /* skip */ }
+                        }
+                        return null;
+                    }
+                    catch { return null; }
+                },
+                TimeSpan.FromSeconds(15),
+                RwConfiguration.ShortUiPoll)
+            .Result;
+
+        if (!string.IsNullOrEmpty(editValue))
+            return editValue;
 
         // Fall back to the first non-empty Text element (definition heading).
         var text = Retry.WhileNull(

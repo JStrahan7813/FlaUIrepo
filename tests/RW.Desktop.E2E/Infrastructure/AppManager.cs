@@ -235,10 +235,101 @@ public sealed class AppManager : IDisposable
         return null;
     }
 
+    /// <summary>
+    /// Launches Microsoft Word and attaches once a main window is available.
+    /// </summary>
+    public Application LaunchWord()
+    {
+        var wordPath = RwConfiguration.WordExecutablePath;
+        if (string.IsNullOrWhiteSpace(wordPath))
+            throw new InvalidOperationException(
+                "Word executable was not found. Set RW_E2E_WORD_EXE to an explicit path on this agent.");
+
+        var existingPids = new HashSet<int>(
+            Process.GetProcessesByName("WINWORD").Select(p => p.Id));
+
+        // /w opens a new blank document directly, bypassing the Word Start Screen.
+        var launched = Process.Start(new ProcessStartInfo
+        {
+            FileName = wordPath,
+            Arguments = "/w",
+            UseShellExecute = true,
+        });
+
+        var launchedPid = launched?.Id;
+
+        var app = Retry.WhileNull(
+                () => TryAttachWordWithMainWindow(launchedPid, existingPids),
+                RwConfiguration.WordLaunchTimeout,
+                TimeSpan.FromMilliseconds(500))
+            .Result;
+
+        if (app is null)
+            throw new InvalidOperationException(
+                $"Word did not expose a main window in {RwConfiguration.WordLaunchTimeout.TotalSeconds:0}s. " +
+                "Verify Word is installed and the agent has an interactive desktop session.");
+
+        return Track(app, closeOnDispose: true);
+    }
+
     public Application AttachWord()
     {
         var app = Application.Attach("WINWORD.EXE");
         return Track(app, closeOnDispose: false);
+    }
+
+    private static Application? TryAttachWordWithMainWindow(int? launchedPid, HashSet<int>? existingPids = null)
+    {
+        if (launchedPid is int pid)
+        {
+            try
+            {
+                var launchedProcess = Process.GetProcessById(pid);
+                if (!launchedProcess.HasExited && launchedProcess.MainWindowHandle != IntPtr.Zero)
+                    return Application.Attach(launchedProcess.Id);
+            }
+            catch
+            {
+                // Launcher may exit after handing off; fall through.
+            }
+        }
+
+        if (existingPids is not null)
+        {
+            foreach (var process in Process.GetProcessesByName("WINWORD"))
+            {
+                try
+                {
+                    if (process.MainWindowHandle == IntPtr.Zero || process.HasExited)
+                        continue;
+                    if (existingPids.Contains(process.Id))
+                        continue;
+
+                    return Application.Attach(process.Id);
+                }
+                catch
+                {
+                    // Process may exit between enumeration and attach.
+                }
+            }
+        }
+
+        foreach (var process in Process.GetProcessesByName("WINWORD"))
+        {
+            try
+            {
+                if (process.MainWindowHandle == IntPtr.Zero || process.HasExited)
+                    continue;
+
+                return Application.Attach(process.Id);
+            }
+            catch
+            {
+                // Process may exit between enumeration and attach.
+            }
+        }
+
+        return null;
     }
 
     public Application AttachChrome()

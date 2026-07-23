@@ -55,17 +55,19 @@ public sealed class ReadWriteToolbar : RwPageBase
                       + "If Dictionary is missing, verify Read&Write is signed in and selectors match this build.");
 
         Focus();
-        var button = el.AsButton();
-        if (button is not null)
-        {
-            button.Click();
-            return;
-        }
-
+        // Prefer UIA InvokePattern over Mouse.Click — Invoke works on non-interactive CI
+        // agents where SendInput (used by mouse simulation) is denied.
         var invoke = el.Patterns.Invoke.PatternOrDefault;
         if (invoke is not null)
         {
             invoke.Invoke();
+            return;
+        }
+
+        var button = el.AsButton();
+        if (button is not null)
+        {
+            button.Click();
             return;
         }
 
@@ -157,7 +159,11 @@ public sealed class ReadWriteToolbar : RwPageBase
         if (more is not null)
         {
             Focus();
-            more.Click();
+            var moreInvoke = more.Patterns.Invoke.PatternOrDefault;
+            if (moreInvoke is not null)
+                moreInvoke.Invoke();
+            else
+                more.Click();
             element = UiRetry.FindFirstDescendant(
                 Window,
                 cf => cf.ByName(Names.DictionaryButton),
@@ -179,7 +185,11 @@ public sealed class ReadWriteToolbar : RwPageBase
             return;
 
         Focus();
-        show.Click();
+        var invoke = show.Patterns.Invoke.PatternOrDefault;
+        if (invoke is not null)
+            invoke.Invoke();
+        else
+            show.Click();
     }
 
     private string GetButtonNamesSnapshot()

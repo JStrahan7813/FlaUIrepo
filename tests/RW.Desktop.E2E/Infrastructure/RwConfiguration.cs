@@ -88,6 +88,46 @@ public static class RwConfiguration
             : DefaultPostCleanupTimeoutSeconds);
 
     /// <summary>
+    /// Full path to the Microsoft Word executable (WINWORD.EXE) used by UI tests.
+    /// Override via <c>RW_E2E_WORD_EXE</c>.
+    /// </summary>
+    public static string? WordExecutablePath
+    {
+        get
+        {
+            var env = Environment.GetEnvironmentVariable("RW_E2E_WORD_EXE");
+            if (!string.IsNullOrWhiteSpace(env))
+            {
+                var expanded = Environment.ExpandEnvironmentVariables(env.Trim());
+                if (File.Exists(expanded))
+                    return expanded;
+            }
+
+            // Common Office 365 / 2016+ x64 and x86 install locations.
+            string[] candidates =
+            [
+                @"C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE",
+                @"C:\Program Files (x86)\Microsoft Office\root\Office16\WINWORD.EXE",
+                @"C:\Program Files\Microsoft Office\Office16\WINWORD.EXE",
+                @"C:\Program Files (x86)\Microsoft Office\Office16\WINWORD.EXE",
+            ];
+
+            return candidates.FirstOrDefault(File.Exists);
+        }
+    }
+
+    /// <summary>
+    /// Default timeout for Word launch/attach.
+    /// Override via <c>RW_E2E_WORD_LAUNCH_TIMEOUT_SEC</c>.
+    /// </summary>
+    public const int DefaultWordLaunchTimeoutSeconds = 60;
+
+    public static TimeSpan WordLaunchTimeout => TimeSpan.FromSeconds(
+        int.TryParse(Environment.GetEnvironmentVariable("RW_E2E_WORD_LAUNCH_TIMEOUT_SEC"), out var s)
+            ? s
+            : DefaultWordLaunchTimeoutSeconds);
+
+    /// <summary>
     /// Default timeout for Notepad launch/attach in CI where app handoff can be slow.
     /// Override via <c>RW_E2E_NOTEPAD_LAUNCH_TIMEOUT_SEC</c>.
     /// </summary>
