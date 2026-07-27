@@ -19,7 +19,9 @@ public static class RwConfiguration
 
     /// <summary>
     /// Full path used to <strong>launch</strong> Read&amp;Write when it is not already running.
-    /// Order: <c>RW_E2E_RW_EXECUTABLE</c> if set; otherwise, if <see cref="DefaultReadAndWriteExecutablePath"/> exists on disk, that path; otherwise <c>null</c> (tests attach only to an already-running instance).
+    /// Order: <c>RW_E2E_RW_EXECUTABLE</c> if set; otherwise <c>installers\RWBuildOutput\ReadAndWrite.exe</c>
+    /// relative to the repository root (located by walking up from the test assembly); otherwise the default
+    /// per-machine install path if present; otherwise <c>null</c> (tests attach only to an already-running instance).
     /// </summary>
     public static string? ReadAndWriteExecutablePath
     {
@@ -28,6 +30,10 @@ public static class RwConfiguration
             var env = Environment.GetEnvironmentVariable("RW_E2E_RW_EXECUTABLE");
             if (!string.IsNullOrWhiteSpace(env))
                 return env.Trim();
+
+            var buildOutput = FindFileFromAssemblyRoot(@"installers\RWBuildOutput\ReadAndWrite.exe");
+            if (buildOutput != null)
+                return buildOutput;
 
             return File.Exists(DefaultReadAndWriteExecutablePath)
                 ? DefaultReadAndWriteExecutablePath
@@ -174,55 +180,8 @@ public static class RwConfiguration
     }
 
     /// <summary>
-    /// Source fixture file copied into the user license location before each shared R&amp;W test.
-    /// </summary>
-    public static string? ReadAndWriteLicenseFixturePath
-    {
-        get
-        {
-            var env = Environment.GetEnvironmentVariable("RW_E2E_LICENSE_FIXTURE_PATH");
-            return string.IsNullOrWhiteSpace(env) ? null : Environment.ExpandEnvironmentVariables(env.Trim());
-        }
-    }
-
-    /// <summary>
-    /// Source settings XML copied into the user settings location before each shared R&amp;W test.
-    /// Defaults to <c>UK_Workplace_RWSettings.xml</c> from the data folder next to the test assembly.
-    /// Override with <c>RW_E2E_SETTINGS_FIXTURE_PATH</c>.
-    /// </summary>
-    public static string ReadAndWriteSettingsFixturePath
-    {
-        get
-        {
-            var env = Environment.GetEnvironmentVariable("RW_E2E_SETTINGS_FIXTURE_PATH");
-            if (!string.IsNullOrWhiteSpace(env))
-                return Environment.ExpandEnvironmentVariables(env.Trim());
-
-            return Path.Combine(AppContext.BaseDirectory,
-                "data", "license-fixtures", "Settings_Files", "UK_Workplace_RWSettings.xml");
-        }
-    }
-
-    /// <summary>
-    /// Destination settings XML path that receives the configured fixture before each test.
-    /// Defaults to the standard per-user RW settings location.
-    /// Override with <c>RW_E2E_RW_USER_SETTINGS_PATH</c>.
-    /// </summary>
-    public static string ReadAndWriteUserSettingsPath
-    {
-        get
-        {
-            var env = Environment.GetEnvironmentVariable("RW_E2E_RW_USER_SETTINGS_PATH");
-            if (!string.IsNullOrWhiteSpace(env))
-                return Environment.ExpandEnvironmentVariables(env.Trim());
-
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            return Path.Combine(appData, "Texthelp", "ReadAndWrite", "12", "RWSettings.xml");
-        }
-    }
-
-    /// <summary>
-    /// Destination user-license file path that receives the configured fixture for each test.
+    /// Expected location of the user licence file placed by <c>copy-locale-profile-to-appdata.ps1</c>.
+    /// Used for diagnostics — tests do not inject or manage this file.
     /// </summary>
     public static string? ReadAndWriteUserLicensePath
     {
@@ -235,32 +194,6 @@ public static class RwConfiguration
             // Default: standard per-user RW licence location, works on any machine.
             var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             return Path.Combine(appData, "Texthelp", "ReadAndWrite", "12", "ReadAndWrite.licence");
-        }
-    }
-
-    /// <summary>
-    /// Optional path used by <see cref="RwLicenseBootstrap"/>.
-    /// Can point to a file or directory containing a supported license file.
-    /// </summary>
-    public static string? ReadAndWriteLicenseFilePath
-    {
-        get
-        {
-            var env = GetEnvironmentVariableFromAllScopes("RW_E2E_RW_LICENSE_FILE");
-            return string.IsNullOrWhiteSpace(env) ? null : env.Trim();
-        }
-    }
-
-    /// <summary>
-    /// Optional ProductCode value written to HKLM\SOFTWARE\WOW6432Node\Texthelp\ReadAndWrite12\ProductCode
-    /// before Read&amp;Write startup for registry-key bootstrap scenarios.
-    /// </summary>
-    public static string? ReadAndWriteProductCode
-    {
-        get
-        {
-            var env = GetEnvironmentVariableFromAllScopes("RW_E2E_RW_PRODUCT_CODE");
-            return string.IsNullOrWhiteSpace(env) ? null : env.Trim();
         }
     }
 
@@ -279,6 +212,24 @@ public static class RwConfiguration
             var a = GetEnvironmentVariableFromAllScopes("OPENAI_API_KEY");
             return string.IsNullOrWhiteSpace(a) ? null : a.Trim();
         }
+    }
+
+    /// <summary>
+    /// Walks up from <see cref="AppContext.BaseDirectory"/> until a file matching
+    /// <paramref name="repoRelativePath"/> is found, then returns its full path.
+    /// Returns <c>null</c> if the file is not found at any ancestor level.
+    /// </summary>
+    private static string? FindFileFromAssemblyRoot(string repoRelativePath)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            var candidate = Path.Combine(dir.FullName, repoRelativePath);
+            if (File.Exists(candidate))
+                return candidate;
+            dir = dir.Parent;
+        }
+        return null;
     }
 
     /// <summary>

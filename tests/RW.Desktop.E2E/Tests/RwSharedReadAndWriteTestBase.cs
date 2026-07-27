@@ -10,63 +10,20 @@ namespace RW.Desktop.E2E.Tests;
 
 /// <summary>
 /// Per-test Read&amp;Write lifecycle:
-/// 1) inject license fixture, 2) launch RW, 3) validate toolbar,
-/// 4) close app + remove injected fixture on teardown, 5) attach Allure evidence.
+/// 1) launch RW with the licence and settings already placed in AppData by copy-locale-profile-to-appdata.ps1,
+/// 2) validate toolbar, 3) close app on teardown, 4) attach Allure evidence.
 /// </summary>
 public abstract class RwSharedReadAndWriteTestBase : RwTestBase
 {
-    private RwLicenseFixtureSession? _licenseFixtureSession;
-    private RwLicenseFixtureSession? _settingsFixtureSession;
     private Application? _readAndWriteApp;
 
     [SetUp]
     public void SetUpReadAndWritePerTest()
     {
-        // ADMIN PROFILE DIAGNOSTICS: Log where files are actually being copied
         TestContext.Progress.WriteLine($"[RW_E2E] TEST CONTEXT: User={Environment.UserName}, Domain={Environment.UserDomainName}");
         TestContext.Progress.WriteLine($"[RW_E2E] TEST APPDATA: {Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)}");
-        
-        var fixturePath = RwConfiguration.ReadAndWriteLicenseFixturePath;
-        var targetPath = RwConfiguration.ReadAndWriteUserLicensePath;
 
-        if (string.IsNullOrWhiteSpace(fixturePath) || string.IsNullOrWhiteSpace(targetPath))
-        {
-            Assert.Ignore(
-                "License fixture paths are not configured. Set RW_E2E_LICENSE_FIXTURE_PATH and RW_E2E_RW_USER_LICENSE_PATH.");
-        }
-
-        if (!File.Exists(fixturePath))
-        {
-            Assert.Ignore($"License fixture file was not found: {fixturePath}");
-        }
-
-        TestContext.Progress.WriteLine($"[RW_E2E] COPYING LICENSE: Source={fixturePath}");
-        TestContext.Progress.WriteLine($"[RW_E2E] COPYING LICENSE: Target={targetPath}");
-        
-        _licenseFixtureSession = RwLicenseFixtureSession.Inject(fixturePath, targetPath);
-        var injectedExists = File.Exists(targetPath);
-        TestContext.Progress.WriteLine(
-            $"[RW_E2E] License injected. Target exists: {injectedExists}");
-        
-        if (!injectedExists)
-        {
-            TestContext.Progress.WriteLine($"[RW_E2E] ERROR: License file not found at target after injection!");
-            TestContext.Progress.WriteLine($"[RW_E2E] This may indicate the admin profile has a different APPDATA path.");
-            TestContext.Progress.WriteLine($"[RW_E2E] Target directory may not exist or be inaccessible.");
-            var targetDir = Path.GetDirectoryName(targetPath);
-            if (Directory.Exists(targetDir))
-            {
-                TestContext.Progress.WriteLine($"[RW_E2E] Target directory EXISTS: {targetDir}");
-                var filesInDir = Directory.GetFiles(targetDir, "*.*");
-                TestContext.Progress.WriteLine($"[RW_E2E] Files in target directory: {string.Join(", ", filesInDir.Select(Path.GetFileName))}");
-            }
-            else
-            {
-                TestContext.Progress.WriteLine($"[RW_E2E] Target directory DOES NOT EXIST: {targetDir}");
-            }
-        }
-        
-        // Debug: Log user profile state
+        // Log user profile state (licence and settings placed here by copy-locale-profile-to-appdata.ps1)
         var userProfilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Texthelp", "ReadAndWrite", "12");
         if (Directory.Exists(userProfilePath))
         {
@@ -84,41 +41,7 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
             TestContext.Progress.WriteLine($"[RW_E2E] Profile directory does not exist: {userProfilePath}");
         }
         
-        AttachText("License Fixture Mapping", $"Source: {fixturePath}{Environment.NewLine}Target: {targetPath}");
-
-        var settingsFixturePath = RwConfiguration.ReadAndWriteSettingsFixturePath;
-        var settingsTargetPath = RwConfiguration.ReadAndWriteUserSettingsPath;
-        if (File.Exists(settingsFixturePath))
-        {
-            _settingsFixtureSession = RwLicenseFixtureSession.Inject(settingsFixturePath, settingsTargetPath);
-            AttachText("Settings Fixture Mapping", $"Source: {settingsFixturePath}{Environment.NewLine}Target: {settingsTargetPath}");
-        }
-
-        // Bootstrap license activation before startup so tool windows (for example Dictionary)
-        // do not switch to a sign-in flow on clean agents.
-        var bootstrappedProductCode = RwLicenseBootstrap.ApplyFromConfiguredFile();
-        if (!string.IsNullOrWhiteSpace(bootstrappedProductCode))
-        {
-            TestContext.Progress.WriteLine(
-                $"[RW_E2E] Product code bootstrapped from RW_E2E_RW_LICENSE_FILE: {bootstrappedProductCode}");
-        }
-
-        var configuredProductCode = RwConfiguration.ReadAndWriteProductCode;
-        if (!string.IsNullOrWhiteSpace(configuredProductCode))
-        {
-            if (!RwRegistry.TrySetReadAndWrite12ProductCode(configuredProductCode, out var writeError))
-            {
-                TestContext.Progress.WriteLine(
-                    $"[RW_E2E] WARNING: Could not write ProductCode to HKLM registry: {writeError}. "
-                    + "Some features (like Dictionary) may require sign-in. Run tests elevated or provide RW_E2E_RW_LICENSE_FILE with a .reg import instead.");
-            }
-            else
-            {
-                TestContext.Progress.WriteLine($"[RW_E2E] ProductCode written to registry: {configuredProductCode}");
-            }
-        }
-
-        // Ensure RW starts with the just-injected state.
+        // Ensure RW is not already running before the test launches it fresh.
         RwProcessLookup.KillIfRunning(RwConfiguration.ReadAndWriteProcessName);
         WaitForPostCleanupStability();
 
@@ -211,12 +134,6 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
     public void TearDownReadAndWritePerTest()
     {
         _readAndWriteApp = null;
-
-        _licenseFixtureSession?.Dispose();
-        _licenseFixtureSession = null;
-
-        _settingsFixtureSession?.Dispose();
-        _settingsFixtureSession = null;
     }
 
     /// <summary>Read&amp;Write process launched for the current test.</summary>

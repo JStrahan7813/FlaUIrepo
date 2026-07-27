@@ -24,7 +24,7 @@ if ([string]::IsNullOrWhiteSpace($RWBuildOutputRoot)) {
 }
 
 if ([string]::IsNullOrWhiteSpace($SettingsRoot)) {
-    $SettingsRoot = Join-Path $repoRoot "tests\RW.Desktop.E2E\data\license-files"
+    $SettingsRoot = Join-Path $repoRoot "tests\RW.Desktop.E2E\data\license-fixtures\Settings_Files"
 }
 
 $localeRoot = Join-Path $RWBuildOutputRoot "Locale"

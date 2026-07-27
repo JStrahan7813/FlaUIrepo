@@ -4,7 +4,9 @@
 Write-Host "=== Cleaning up between tests ==="
 
 # Kill any processes from the previous test
-$processesToKill = @("ReadAndWrite", "Notepad")
+# chrome is included to close the sign-in browser window that RW opens on first launch
+# after a clean AppData (e.g. after uninstall-clean-agent.ps1 in CI)
+$processesToKill = @("ReadAndWrite", "Notepad", "chrome")
 
 foreach ($processName in $processesToKill) {
     $processes = Get-Process -Name $processName -ErrorAction SilentlyContinue
@@ -19,7 +21,7 @@ Write-Host "Waiting for processes to fully terminate..."
 Start-Sleep -Seconds 10
 
 # Verify cleanup
-$remaining = Get-Process "ReadAndWrite", "Notepad" -ErrorAction SilentlyContinue
+$remaining = Get-Process "ReadAndWrite", "Notepad", "chrome" -ErrorAction SilentlyContinue
 if ($remaining) {
     Write-Warning "Retrying cleanup for stubborn processes..."
     $remaining | Stop-Process -Force -ErrorAction SilentlyContinue
