@@ -68,9 +68,18 @@ public static class RwWindowResolver
                     }
                     if (topLevelNow.Length > 0)
                     {
-                        TryForceVisible(main);
-                        LogWindowSnapshot("GetInteractiveWindow resolved (main handle)", app, automation, main);
-                        return main;
+                        // Prefer the largest top-level window over the main handle.
+                        // The main handle can be a transient loading window that loses its bounds
+                        // before WaitUntilVisible runs, while the real toolbar is already in AllTopLevel.
+                        var bestTopLevel = topLevelNow
+                            .OrderByDescending(Area)
+                            .FirstOrDefault(w => { try { return Area(w) > 100; } catch { return false; } });
+                        var windowToReturn = (bestTopLevel is not null && Area(bestTopLevel) >= Area(main))
+                            ? bestTopLevel
+                            : main;
+                        TryForceVisible(windowToReturn);
+                        LogWindowSnapshot("GetInteractiveWindow resolved (main handle)", app, automation, windowToReturn);
+                        return windowToReturn;
                     }
                 }
                 // Zero-area or AllTopLevel empty (transient window): keep as last-resort fallback.

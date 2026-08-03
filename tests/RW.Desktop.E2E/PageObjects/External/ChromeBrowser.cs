@@ -84,8 +84,13 @@ public sealed class ChromeBrowser : RwPageBase
 
         if (doc is not null)
         {
-            doc.Click();
-            return;
+            // doc.Click() internally calls GetClickablePoint() which Chrome's UIA provider may not expose.
+            var docBounds = doc.BoundingRectangle;
+            if (docBounds.Width > 0 && docBounds.Height > 0)
+            {
+                Mouse.Click(new System.Drawing.Point(docBounds.X + docBounds.Width / 2, docBounds.Y + docBounds.Height / 2));
+                return;
+            }
         }
 
         // Fallback: click ~150 px below the top of the window to land below the address bar.
