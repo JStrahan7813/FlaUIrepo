@@ -18,6 +18,7 @@ These steps only need to be done once when setting up the agent machine.
 1. Ensure the `azdevops-agent` user has auto-logon configured so the session starts automatically on boot.
 2. Disable the screensaver and lock screen for `azdevops-agent` so the session never locks itself.
 3. Copy `scripts\disconnect-rdp-keep-session.bat` to the `azdevops-agent` desktop.
+4. **Install Read&Write and sign in.** Download the installer (use the pipeline download step if needed — see README for details) and run it under the `azdevops-agent` account. Launch Read&Write and sign in once. This populates the registry keys and AppData profile files that every test run depends on. Repeat this step if a new RW build introduces sign-in changes or new registry keys.
 
 ## Signing Out After Maintenance (Every Time)
 

@@ -198,6 +198,13 @@ public static class RwConfiguration
     }
 
     /// <summary>
+    /// When <c>true</c> (default), <see cref="AiEyes"/> fails the test when no OpenAI API key is configured.
+    /// Set <c>RW_E2E_REQUIRE_AI_KEY=false</c> to skip vision checks instead (e.g. ad-hoc debugging on a CI agent).
+    /// </summary>
+    public static bool RequireAiKey =>
+        !string.Equals(Environment.GetEnvironmentVariable("RW_E2E_REQUIRE_AI_KEY"), "false", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// OpenAI API key for <see cref="AiEyes"/> vision checks. Same names as the JS example (<c>process.env.gptKey</c>):
     /// <c>gptKey</c> first, then <c>OPENAI_API_KEY</c>. On Windows, also reads User/Machine persisted variables
     /// (System Properties → Environment Variables) when the current process block does not yet include them.
@@ -231,6 +238,45 @@ public static class RwConfiguration
         }
         return null;
     }
+
+    /// <summary>
+    /// Full path to the Google Chrome executable used by UI tests.
+    /// Requires the Read&amp;Write Desktop Support extension (id: ofdopmlmgifpfkijadehmhjccbefaeec)
+    /// to already be installed in the Chrome profile on the test machine.
+    /// Override via <c>RW_E2E_CHROME_EXE</c>.
+    /// </summary>
+    public static string? ChromeExecutablePath
+    {
+        get
+        {
+            var env = Environment.GetEnvironmentVariable("RW_E2E_CHROME_EXE");
+            if (!string.IsNullOrWhiteSpace(env))
+            {
+                var expanded = Environment.ExpandEnvironmentVariables(env.Trim());
+                if (File.Exists(expanded))
+                    return expanded;
+            }
+
+            string[] candidates =
+            [
+                @"C:\Program Files\Google\Chrome\Application\chrome.exe",
+                @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+            ];
+
+            return candidates.FirstOrDefault(File.Exists);
+        }
+    }
+
+    /// <summary>
+    /// Default timeout for Chrome launch/attach.
+    /// Override via <c>RW_E2E_CHROME_LAUNCH_TIMEOUT_SEC</c>.
+    /// </summary>
+    public const int DefaultChromeLaunchTimeoutSeconds = 30;
+
+    public static TimeSpan ChromeLaunchTimeout => TimeSpan.FromSeconds(
+        int.TryParse(Environment.GetEnvironmentVariable("RW_E2E_CHROME_LAUNCH_TIMEOUT_SEC"), out var s)
+            ? s
+            : DefaultChromeLaunchTimeoutSeconds);
 
     /// <summary>
     /// Current process env first, then Windows User and Machine registry-backed definitions.

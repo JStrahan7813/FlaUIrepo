@@ -75,6 +75,55 @@ public sealed class ReadWriteToolbar : RwPageBase
     }
 
     /// <summary>
+    /// Highlight tool on the toolbar (accessible name <c>Highlight</c>).
+    /// Verify the exact button name against your installed build using Accessibility Insights.
+    /// </summary>
+    public Button? TryGetHighlightButton(TimeSpan? timeout = null)
+    {
+        ExpandToolbarIfCollapsed(TimeSpan.FromSeconds(3));
+        var el = UiRetry.FindFirstDescendant(
+            Window,
+            cf => cf.ByControlType(ControlType.Button).And(cf.ByName(Names.HighlightButton)),
+            timeout ?? RwConfiguration.DefaultUiTimeout);
+        return el?.AsButton();
+    }
+
+    /// <summary>
+    /// Clicks the Highlight button on the Read&amp;Write toolbar.
+    /// Expands the toolbar first if it is in its collapsed ("mini") state.
+    /// </summary>
+    public void ClickHighlight(TimeSpan? timeout = null)
+    {
+        ExpandToolbarIfCollapsed(TimeSpan.FromSeconds(3));
+
+        var el = UiRetry.FindFirstDescendant(
+            Window,
+            cf => cf.ByControlType(ControlType.Button).And(cf.ByName(Names.HighlightButton)),
+            timeout ?? RwConfiguration.DefaultUiTimeout)
+            ?? throw new InvalidOperationException(
+                $"Highlight button not found (Button named \"{Names.HighlightButton}\"). "
+                + $"Visible toolbar buttons: {GetButtonNamesSnapshot()}. "
+                + "Verify the button name with Accessibility Insights on the installed build.");
+
+        var invoke = el.Patterns.Invoke.PatternOrDefault;
+        if (invoke is not null)
+        {
+            // Invoke via UIA pattern — does not require toolbar focus and preserves selection in Chrome/Word.
+            invoke.Invoke();
+            return;
+        }
+
+        var button = el.AsButton();
+        if (button is not null)
+        {
+            button.Click();
+            return;
+        }
+
+        throw new InvalidOperationException($"Highlight control was found but is not invokable (ControlType={el.ControlType}).");
+    }
+
+    /// <summary>
     /// Wait until the window is available and has a non-trivial size (layout / toolbar chrome starting).
     /// </summary>
     public bool WaitUntilVisible(TimeSpan? timeout = null)
@@ -136,6 +185,8 @@ public sealed class ReadWriteToolbar : RwPageBase
         public const string SignInButton = "Sign in";
         public const string ShowReadAndWriteButton = "Show Read&Write";
         public const string MoreButton = "More";
+        /// <summary>Verified with Accessibility Insights. AutomationId is PART_ActiveButton.</summary>
+        public const string HighlightButton = "Highlight Yellow";
     }
 
     private AutomationElement? TryGetDictionaryElement(TimeSpan? timeout)

@@ -2,6 +2,7 @@ using System.Drawing.Imaging;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Allure.Net.Commons;
 using FlaUI.Core.AutomationElements;
 using NUnit.Framework;
 
@@ -108,8 +109,11 @@ public static class AiEyes
 
         if (string.IsNullOrWhiteSpace(RwConfiguration.OpenAiApiKey))
         {
-            Assert.Ignore(
-                "OpenAI API key not set. Set gptKey or OPENAI_API_KEY (Windows user/machine env is supported).");
+            const string msg = "OpenAI API key not set. Set gptKey or OPENAI_API_KEY (Windows user/machine env is supported).";
+            if (RwConfiguration.RequireAiKey)
+                Assert.Fail(msg);
+            else
+                Assert.Ignore(msg);
         }
 
         try
@@ -133,6 +137,9 @@ public static class AiEyes
         Directory.CreateDirectory(outputDir);
         var outPath = Path.Combine(outputDir, imageFileName);
         await File.WriteAllBytesAsync(outPath, pngBytes, cancellationToken).ConfigureAwait(false);
+
+        try { AllureApi.AddAttachment(imageFileName, "image/png", outPath); }
+        catch { /* Allure not available in all run contexts */ }
 
         var imageBase64 = Convert.ToBase64String(pngBytes);
         if (imageBase64.Length < 100)

@@ -1,11 +1,17 @@
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
+using FlaUI.Core.Tools;
+using FlaUI.Core.WindowsAPI;
 using RW.Desktop.E2E.Infrastructure;
 
 namespace RW.Desktop.E2E.PageObjects.External;
 
 /// <summary>
-/// Google Chrome main window. Prefer AutomationId / Name from Accessibility Insights for your build.
+/// Google Chrome main window. Assumes the Read&amp;Write Desktop Support extension
+/// (id: ofdopmlmgifpfkijadehmhjccbefaeec, name: 'Support for Read&amp;Write Desktop™')
+/// is already installed in the Chrome profile on the test machine.
+/// Inspect element names and automation IDs with Accessibility Insights when updating selectors.
 /// </summary>
 public sealed class ChromeBrowser : RwPageBase
 {
@@ -14,11 +20,125 @@ public sealed class ChromeBrowser : RwPageBase
     {
     }
 
+    /// <summary>
+    /// Finds Chrome's address bar (omnibox) in the browser chrome.
+    /// </summary>
     public AutomationElement? TryFindAddressBar(TimeSpan? timeout = null)
     {
         return UiRetry.FindFirstDescendant(
             Window,
             cf => cf.ByControlType(ControlType.Edit),
             timeout);
+    }
+
+    /// <summary>
+    /// Types <paramref name="url"/> into the omnibox and presses Enter to navigate.
+    /// Uses Ctrl+L to focus the address bar so the method is safe to call even when
+    /// a text field on the page has focus.
+    /// </summary>
+    public void NavigateTo(string url, TimeSpan? timeout = null)
+    {
+        Focus();
+
+        // Ctrl+L focuses the omnibox regardless of current keyboard focus.
+        Keyboard.TypeSimultaneously(VirtualKeyShort.LCONTROL, VirtualKeyShort.KEY_L);
+        System.Threading.Thread.Sleep(300);
+
+        var addressBar = TryFindAddressBar(timeout ?? RwConfiguration.DefaultUiTimeout)
+            ?? throw new InvalidOperationException("Chrome address bar not found.");
+
+        addressBar.Click();
+        System.Threading.Thread.Sleep(100);
+
+        // Select any existing text, then type the target URL.
+        Keyboard.TypeSimultaneously(VirtualKeyShort.LCONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.Type(url);
+        Keyboard.Press(VirtualKeyShort.RETURN);
+    }
+
+    /// <summary>
+    /// Polls Chrome's UIA tree until an element with <paramref name="name"/> appears.
+    /// Use after <see cref="NavigateTo"/> to confirm a known page landmark has rendered.
+    /// </summary>
+    public AutomationElement? WaitForElementByName(string name, TimeSpan? timeout = null)
+    {
+        return UiRetry.FindFirstDescendant(
+            Window,
+            cf => cf.ByName(name),
+            timeout ?? RwConfiguration.DefaultUiTimeout);
+    }
+
+    /// <summary>
+    /// Clicks on the main web content pane to give keyboard focus to the page.
+    /// Falls back to clicking in the centre of the window below the browser chrome
+    /// if no <c>ControlType.Document</c> element is found.
+    /// </summary>
+    public void ClickContentArea()
+    {
+        Focus();
+
+        var doc = UiRetry.FindFirstDescendant(
+            Window,
+            cf => cf.ByControlType(ControlType.Document),
+            TimeSpan.FromSeconds(5));
+
+        if (doc is not null)
+        {
+            doc.Click();
+            return;
+        }
+
+        // Fallback: click ~150 px below the top of the window to land below the address bar.
+        var bounds = Window.BoundingRectangle;
+        Mouse.Click(new System.Drawing.Point(bounds.X + bounds.Width / 2, bounds.Y + 150));
+    }
+
+    /// <summary>
+    /// Selects all text in the focused web content area (Ctrl+A).
+    /// Call <see cref="ClickContentArea"/> first to ensure the web content has keyboard focus.
+    /// </summary>
+    public void SelectAllContent()
+    {
+        Focus();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.LCONTROL, VirtualKeyShort.KEY_A);
+    }
+
+    /// <summary>
+    /// Navigates to <paramref name="url"/> and waits for an element named <paramref name="landmarkName"/> to appear.
+    /// Combines <see cref="NavigateTo"/> and <see cref="WaitForElementByName"/> — the pair is always used together.
+    /// </summary>
+    public AutomationElement? NavigateAndWaitFor(string url, string landmarkName, TimeSpan? timeout = null)
+    {
+        NavigateTo(url);
+        return WaitForElementByName(landmarkName, timeout);
+    }
+
+    /// <summary>
+    /// Reloads the current page (F5) and waits for <paramref name="landmarkName"/> to appear.
+    /// Use after launch to force the RW extension to re-inject its content scripts.
+    /// </summary>
+    public AutomationElement? ReloadAndWaitFor(string landmarkName, TimeSpan? timeout = null)
+    {
+        Focus();
+        Keyboard.Press(VirtualKeyShort.F5);
+        return WaitForElementByName(landmarkName, timeout);
+    }
+
+    /// <summary>
+    /// Selects the text of <paramref name="element"/> by pressing and dragging the mouse across its bounding rectangle.
+    /// </summary>
+    public void ClickAndSelectLine(AutomationElement element)
+    {
+        var r = element.BoundingRectangle;
+        var midY = r.Y + r.Height / 2;
+
+        Mouse.MoveTo(r.X + 2, midY);
+        System.Threading.Thread.Sleep(100);
+        Mouse.Down(MouseButton.Left);
+        System.Threading.Thread.Sleep(50);
+        Mouse.MoveTo(r.X + r.Width - 2, midY);
+        System.Threading.Thread.Sleep(50);
+        Mouse.Up(MouseButton.Left);
+        System.Threading.Thread.Sleep(300);
     }
 }

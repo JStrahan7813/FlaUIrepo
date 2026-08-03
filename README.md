@@ -3,18 +3,39 @@
 End-to-end UI automation for **Read&Write for Windows** using **FlaUI UIA3**, **.NET 8**, and **NUnit**.
 
 > **Build agent setup** â€” see [build-agent-ui-testing.md](./build-agent-ui-testing.md) for configuring the interactive desktop session required by UI tests.  
-> **Advanced locale/language setup** â€” see [scriptOrder.md](./scriptOrder.md) for copying locale files from RWBuildOutput and switching language profiles.
+> **Advanced locale/language setup** â€" see [scriptOrder.md](./scriptOrder.md) for copying locale files from RWBuildOutput and switching language profiles.  
+> **Common issues** â see [common-issues.md](./common-issues.md) for common problems and fixes.
 
 ---
 
 ## Setup order
 
-Run these steps once per machine (or at the start of each CI pipeline stage) before running tests.
+### First-time machine setup (once per agent)
 
-### 1. Prepare the UI desktop
+These steps are done manually once when a new agent or developer machine is provisioned. They do not need to be repeated for each pipeline run.
+
+#### 1. Install Read&Write and sign in
+
+Download and install Read&Write from the official installer (or from the pipeline download step — see [Downloading a specific RW version](#downloading-a-specific-rw-version) below). This is required to populate:
+
+- **Registry keys** used by RW at runtime (licence validation, feature flags, etc.)
+- **AppData** profile files (`%APPDATA%\Texthelp\ReadAndWrite\12\`) — licence, settings, and sign-in state
+
+After installation, **launch Read&Write and sign in once** with an appropriate account. Once the registry and AppData are populated you do not need to re-install unless sign-in credentials change or new registry keys are required by a newer RW build.
+
+> If a future build introduces new registry keys or changes to the sign-in flow, repeat this step with the relevant installer version.
+
+#### 2. Configure the UI desktop
+
+Ensure the agent has a permanently active interactive desktop session. See [build-agent-ui-testing.md](build-agent-ui-testing.md) for the full setup (auto-logon, lock-screen disable, `disconnect-rdp-keep-session.bat`).
+
+---
+
+### Per-pipeline-run setup
+
+#### 3. Verify the active desktop (CI pipeline)
 
 ```yaml
-# Azure DevOps pipeline step
 - task: PowerShell@2
   displayName: 'Verify UI test desktop is active'
   inputs:
@@ -22,47 +43,55 @@ Run these steps once per machine (or at the start of each CI pipeline stage) bef
     pwsh: false
 ```
 
-Locally: ensure you have an active interactive desktop session (not a disconnected RDP). See [build-agent-ui-testing.md](build-agent-ui-testing.md).
+Locally: confirm you have an active (non-disconnected) RDP or console session.
 
-### 2. .NET 8 SDK
+#### 4. .NET 8 SDK
 
 ```powershell
-# Verify
 dotnet --version   # must be 8.x
 ```
 
-### 3. Uninstall / clean previous Read&Write
+#### 5. Download and extract RWBuildOutput
 
-```powershell
-.\scripts\prepMachine\uninstall-clean-agent.ps1
-```
-
-Kills running processes, runs the MSI uninstall, and scrubs `%APPDATA%\Texthelp`, `%LocalAppData%\Texthelp`, and `Program Files (x86)\Texthelp`.
-
-### 4. Download RWBuildOutput
-
-Obtain the `RWBuildOutput` artifact from the pipeline and place it at `installers\RWBuildOutput\`.
-
-### 5. Extract RWBuildOutput
+Obtain the `RWBuildOutput` artifact from the pipeline and place it at `installers\RWBuildOutput\`, then extract it:
 
 ```powershell
 .\scripts\prepRWBuildOutput\extract-rwbuildoutput.ps1
 ```
 
-### 6. Copy licence and settings to AppData
+This provides the repo executable used by the test scripts by default.
 
-```powershell
-.\scripts\prepRWBuildOutput\copy-fixtures-to-appdata.ps1
-```
-
-Copies `data\license-fixtures\Licence_Files\ReadAndWrite.licence` and `data\license-fixtures\Settings_Files\UK_Workplace_RWSettings.xml` directly into `%APPDATA%\Texthelp\ReadAndWrite\12\`.
-
-### 7. Restore and build
+#### 6. Restore and build
 
 ```powershell
 dotnet restore RW.Desktop.E2E.sln
 dotnet build RW.Desktop.E2E.sln --configuration Release
 ```
+
+---
+
+### Downloading a specific RW version
+
+The pipeline includes a download step that can fetch a specific RW installer version. Use this when:
+
+- Setting up a new agent machine (to get the installer for the first-time sign-in step above)
+- A build introduces new registry keys or sign-in changes that require re-populating AppData
+
+Configure the version in the pipeline variable group and enable the download step in the pipeline definition.
+
+---
+
+### Read&Write executable — installed vs repo
+
+By default the test scripts use `installers\RWBuildOutput\ReadAndWrite.exe` (the repo build). This is the recommended default for CI.
+
+To use the installed Program Files version instead, set `RW_E2E_RW_EXECUTABLE` before running tests:
+
+```powershell
+$env:RW_E2E_RW_EXECUTABLE = "${env:ProgramFiles(x86)}\Texthelp\Read And Write 12\ReadAndWrite.exe"
+```
+
+Either executable relies on the registry and AppData populated during the first-time machine setup above.
 
 ---
 
@@ -122,7 +151,7 @@ Most variables have sensible defaults and do not need to be set manually.
 
 | Variable | Default | Notes |
 |----------|---------|-------|
-| `RW_E2E_RW_EXECUTABLE` | Auto-detected from `installers\RWBuildOutput\ReadAndWrite.exe`, then the default install path | Override only for non-standard locations |
+| `RW_E2E_RW_EXECUTABLE` | `installers\RWBuildOutput\ReadAndWrite.exe` (repo build) | Set to the Program Files path to use the installed version instead |
 | `RW_E2E_UI_TIMEOUT_SEC` | `60` | Increase on slow machines |
 | `gptKey` / `OPENAI_API_KEY` | â€” | Required only for `AiEyes` vision checks |
 

@@ -332,6 +332,86 @@ public sealed class AppManager : IDisposable
         return null;
     }
 
+    /// <summary>
+    /// Starts Google Chrome and attaches once the browser window is available.
+    /// Chrome must already have the Read&amp;Write Desktop Support extension
+    /// (id: ofdopmlmgifpfkijadehmhjccbefaeec) installed in the default user profile.
+    /// </summary>
+    public Application LaunchChrome()
+    {
+        var chromePath = RwConfiguration.ChromeExecutablePath;
+        if (string.IsNullOrWhiteSpace(chromePath))
+            throw new InvalidOperationException(
+                "Chrome executable was not found. Set RW_E2E_CHROME_EXE to an explicit path on this agent.");
+
+        var existingPids = new HashSet<int>(
+            Process.GetProcessesByName("chrome").Select(p => p.Id));
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = chromePath,
+            // Ensures the renderer exposes a full UIA accessibility tree for web content.
+            Arguments = "--force-renderer-accessibility",
+            UseShellExecute = true,
+        });
+
+        var app = Retry.WhileNull(
+                () => TryAttachChromeWithMainWindow(existingPids),
+                RwConfiguration.ChromeLaunchTimeout,
+                TimeSpan.FromMilliseconds(500))
+            .Result;
+
+        if (app is null)
+            throw new InvalidOperationException(
+                $"Chrome did not expose a browser window in {RwConfiguration.ChromeLaunchTimeout.TotalSeconds:0}s. " +
+                "Verify Chrome is installed and the agent has an interactive desktop session.");
+
+        return Track(app, closeOnDispose: true);
+    }
+
+    private static Application? TryAttachChromeWithMainWindow(HashSet<int>? existingPids = null)
+    {
+        // Chrome spawns many child processes (GPU, renderer, network, etc.).
+        // Prefer a NEW process (not in pre-launch snapshot) that owns a visible top-level window.
+        if (existingPids is not null)
+        {
+            foreach (var process in Process.GetProcessesByName("chrome"))
+            {
+                try
+                {
+                    if (process.MainWindowHandle == IntPtr.Zero || process.HasExited)
+                        continue;
+                    if (existingPids.Contains(process.Id))
+                        continue;
+
+                    return Application.Attach(process.Id);
+                }
+                catch
+                {
+                    // Process may exit between enumeration and attach.
+                }
+            }
+        }
+
+        // Fallback: any chrome process with a main window.
+        foreach (var process in Process.GetProcessesByName("chrome"))
+        {
+            try
+            {
+                if (process.MainWindowHandle == IntPtr.Zero || process.HasExited)
+                    continue;
+
+                return Application.Attach(process.Id);
+            }
+            catch
+            {
+                // Process may exit between enumeration and attach.
+            }
+        }
+
+        return null;
+    }
+
     public Application AttachChrome()
     {
         var app = Application.Attach("chrome.exe");
