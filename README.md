@@ -1,6 +1,7 @@
 ﻿# Read&Write Desktop E2E Tests
 
 End-to-end UI automation for **Read&Write for Windows** using **FlaUI UIA3**, **.NET 8**, and **NUnit**.
+See also: https://docs.google.com/document/d/1UugMxl5LAWuQxMzL9VyZiTpJjn_RbHaPbdvgNyEp08Y/edit?tab=t.0
 
 > **Build agent setup** â€” see [build-agent-ui-testing.md](./build-agent-ui-testing.md) for configuring the interactive desktop session required by UI tests.  
 > **Advanced locale/language setup** â€" see [scriptOrder.md](./scriptOrder.md) for copying locale files from RWBuildOutput and switching language profiles.  
@@ -33,7 +34,7 @@ Ensure the agent has a permanently active interactive desktop session. See [buil
 
 ### Per-pipeline-run setup
 
-#### 3. Verify the active desktop (CI pipeline)
+#### 3. Verify the active desktop (CI pipeline only)
 
 ```yaml
 - task: PowerShell@2
@@ -97,7 +98,7 @@ Either executable relies on the registry and AppData populated during the first-
 
 ## Running tests
 
-### Option A â€” test scripts (recommended)
+### Option A test scripts (recommended)
 
 **Run the full smoke suite:**
 
@@ -117,7 +118,7 @@ Either executable relies on the registry and AppData populated during the first-
 .\scripts\test-scripts\run-word-dictionary-test.ps1
 ```
 
-### Option B â€” dotnet test directly
+### Option B dotnet test directly
 
 ```powershell
 # All tests
@@ -139,9 +140,9 @@ dotnet test tests/RW.Desktop.E2E/RW.Desktop.E2E.csproj -c Release --no-build `
 | Test class (substring) | `FullyQualifiedName~ReadWriteBasicTests` |
 | Exact NUnit name | `Name=ReadAndWrite_MainWindow_IsAvailable` |
 
-### Option C â€” VS Test Explorer
+### Option C VS Test Explorer
 
-Right-click any test and select **Run**. `RW_E2E_RW_EXECUTABLE` is resolved automatically from `installers\RWBuildOutput\ReadAndWrite.exe` â€” no environment variable needed.
+Right-click any test and select **Run**. `RW_E2E_RW_EXECUTABLE` is resolved automatically from `installers\RWBuildOutput\ReadAndWrite.exe` no environment variable needed.
 
 ---
 
@@ -153,7 +154,7 @@ Most variables have sensible defaults and do not need to be set manually.
 |----------|---------|-------|
 | `RW_E2E_RW_EXECUTABLE` | `installers\RWBuildOutput\ReadAndWrite.exe` (repo build) | Set to the Program Files path to use the installed version instead |
 | `RW_E2E_UI_TIMEOUT_SEC` | `60` | Increase on slow machines |
-| `gptKey` / `OPENAI_API_KEY` | â€” | Required only for `AiEyes` vision checks |
+| `gptKey` / `OPENAI_API_KEY` | Required only for `AiEyes` vision checks |
 
 ---
 
