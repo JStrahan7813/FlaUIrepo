@@ -26,7 +26,7 @@ After installation, **launch Read&Write and sign in once** with an appropriate a
 
 > If a future build introduces new registry keys or changes to the sign-in flow, repeat this step with the relevant installer version.
 
-#### 2. Configure the UI desktop
+#### 2. Configure the UI desktop (CI pipeline only)
 
 Ensure the agent has a permanently active interactive desktop session. See [build-agent-ui-testing.md](build-agent-ui-testing.md) for the full setup (auto-logon, lock-screen disable, `disconnect-rdp-keep-session.bat`).
 
@@ -47,6 +47,8 @@ Ensure the agent has a permanently active interactive desktop session. See [buil
 Locally: confirm you have an active (non-disconnected) RDP or console session.
 
 #### 4. .NET 8 SDK
+Download from:
+[.NET 8 SDK download](https://dotnet.microsoft.com/download/dotnet/8.0)
 
 ```powershell
 dotnet --version   # must be 8.x
