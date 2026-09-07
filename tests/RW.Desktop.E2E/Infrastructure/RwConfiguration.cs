@@ -72,6 +72,20 @@ public static class RwConfiguration
     public static TimeSpan ShortUiPoll => TimeSpan.FromMilliseconds(200);
 
     /// <summary>
+    /// Pause between simulated keystrokes when a test must type character by character rather than
+    /// paste (see <see cref="PageObjects.External.WordDocument.TypeTextWithKeystrokes"/>).
+    /// Read&amp;Write rebuilds its prediction list from a low-level keyboard hook, and typing faster
+    /// than it can process leaves the panel showing suggestions for an earlier prefix.
+    /// Override via <c>RW_E2E_KEYSTROKE_INTERVAL_MS</c>.
+    /// </summary>
+    public const int DefaultKeystrokeIntervalMilliseconds = 150;
+
+    public static TimeSpan KeystrokeInterval => TimeSpan.FromMilliseconds(
+        int.TryParse(Environment.GetEnvironmentVariable("RW_E2E_KEYSTROKE_INTERVAL_MS"), out var ms) && ms >= 0
+            ? ms
+            : DefaultKeystrokeIntervalMilliseconds);
+
+    /// <summary>
     /// Continuous clean period required after cleanup before launching Read&amp;Write.
     /// Override via <c>RW_E2E_POST_CLEANUP_SETTLE_SEC</c>.
     /// </summary>

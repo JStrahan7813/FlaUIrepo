@@ -2,3 +2,5 @@
 # Lines starting with # are ignored.
 # Add broader, longer-running regression scenarios here.
 ReadWriteBasicTests.Notepad_SelectWord_DictionaryToolbar_OpensDictionaryDialog
+WordPredictionTests.Word_TypePartialWord_ClickPrediction_InsertsCompletedWord
+WordPredictionTests.Word_TypePartialWord_FunctionKeyPrediction_InsertsCompletedWord

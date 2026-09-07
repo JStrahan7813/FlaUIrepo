@@ -1,4 +1,5 @@
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Conditions;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Exceptions;
 using FlaUI.Core.Tools;
@@ -55,23 +56,7 @@ public sealed class ReadWriteToolbar : RwPageBase
                       + "If Dictionary is missing, verify Read&Write is signed in and selectors match this build.");
 
         Focus();
-        // Prefer UIA InvokePattern over Mouse.Click — Invoke works on non-interactive CI
-        // agents where SendInput (used by mouse simulation) is denied.
-        var invoke = el.Patterns.Invoke.PatternOrDefault;
-        if (invoke is not null)
-        {
-            invoke.Invoke();
-            return;
-        }
-
-        var button = el.AsButton();
-        if (button is not null)
-        {
-            button.Click();
-            return;
-        }
-
-        throw new InvalidOperationException($"Dictionary control was found but is not invokable (ControlType={el.ControlType}).");
+        InvokeOrClick(el, "Dictionary");
     }
 
     /// <summary>
@@ -121,6 +106,32 @@ public sealed class ReadWriteToolbar : RwPageBase
         }
 
         throw new InvalidOperationException($"Highlight control was found but is not invokable (ControlType={el.ControlType}).");
+    }
+
+    /// <summary>
+    /// Toggles the Prediction tool. The first click opens the standalone Prediction window
+    /// (<see cref="ReadWritePredictionPanel"/>) and arms Read&amp;Write's function-key hook;
+    /// the next click closes it again.
+    /// </summary>
+    /// <remarks>
+    /// The Prediction window activates itself when it opens, so it takes the foreground away from
+    /// the application being typed into. Re-focus that application before typing.
+    /// </remarks>
+    public void ClickPrediction(TimeSpan? timeout = null)
+    {
+        var signInVisible = IsSignInButtonVisible(TimeSpan.FromSeconds(3));
+        var el = TryGetPredictionElement(timeout)
+                 ?? throw new InvalidOperationException(
+                     $"Prediction button not found (Button named \"{Names.PredictionButton}\", "
+                     + $"AutomationId \"{AutomationIds.PredictionButton}\"). "
+                     + $"Visible toolbar buttons: {GetButtonNamesSnapshot()}. "
+                     + $"Sign in button visible: {signInVisible}. "
+                     + "If Prediction is missing, check AppBar/FeatureItem[@FeatureName='Prediction']/@FeatureStatus "
+                     + "in the staged settings profile — the exam profile turns it off.");
+
+        // No Focus() call: the target application keeps the foreground until the Prediction
+        // window itself takes it.
+        InvokeOrClick(el, "Prediction");
     }
 
     /// <summary>
@@ -177,6 +188,12 @@ public sealed class ReadWriteToolbar : RwPageBase
     private static class AutomationIds
     {
         public const string PlayButton = "Play";
+
+        /// <summary>
+        /// Read&amp;Write builds each feature button's AutomationId as the feature name without
+        /// spaces plus "Button", so this one is stable across locales — unlike the caption.
+        /// </summary>
+        public const string PredictionButton = "PredictionButton";
     }
 
     private static class Names
@@ -187,6 +204,8 @@ public sealed class ReadWriteToolbar : RwPageBase
         public const string MoreButton = "More";
         /// <summary>Verified with Accessibility Insights. AutomationId is PART_ActiveButton.</summary>
         public const string HighlightButton = "Highlight Yellow";
+        /// <summary>Caption comes from the same localised resource as the Prediction window title.</summary>
+        public const string PredictionButton = "Prediction";
     }
 
     private AutomationElement? TryGetDictionaryElement(TimeSpan? timeout)
@@ -199,29 +218,74 @@ public sealed class ReadWriteToolbar : RwPageBase
             cf => cf.ByControlType(ControlType.Button).And(cf.ByName(Names.DictionaryButton)),
             t);
 
-        if (element is not null)
-            return element;
+        // The overflow retry deliberately drops the ControlType filter.
+        return element ?? TryFindInOverflowMenu(cf => cf.ByName(Names.DictionaryButton));
+    }
 
+    /// <summary>
+    /// Finds the Prediction button, preferring the locale-independent AutomationId over the
+    /// caption, and opening the <c>More</c> overflow if the toolbar is too narrow to show it.
+    /// </summary>
+    private AutomationElement? TryGetPredictionElement(TimeSpan? timeout)
+    {
+        ExpandToolbarIfCollapsed(TimeSpan.FromSeconds(3));
+
+        var t = timeout ?? RwConfiguration.DefaultUiTimeout;
+        var element = UiRetry.FindFirstDescendant(
+            Window,
+            cf => cf.ByAutomationId(AutomationIds.PredictionButton),
+            t);
+
+        element ??= UiRetry.FindFirstDescendant(
+            Window,
+            cf => cf.ByControlType(ControlType.Button).And(cf.ByName(Names.PredictionButton)),
+            TimeSpan.FromSeconds(2));
+
+        return element ?? TryFindInOverflowMenu(cf => cf.ByAutomationId(AutomationIds.PredictionButton));
+    }
+
+    /// <summary>
+    /// Opens the <c>More</c> overflow menu, if the toolbar has one, and looks for the control again.
+    /// Returns <c>null</c> when there is no overflow button or the control is not in it.
+    /// </summary>
+    private AutomationElement? TryFindInOverflowMenu(Func<ConditionFactory, ConditionBase> condition)
+    {
         var more = UiRetry.FindFirstDescendant(
             Window,
             cf => cf.ByControlType(ControlType.Button).And(cf.ByName(Names.MoreButton)),
             TimeSpan.FromSeconds(2))?.AsButton();
 
-        if (more is not null)
+        if (more is null)
+            return null;
+
+        Focus();
+        InvokeOrClick(more, Names.MoreButton);
+
+        return UiRetry.FindFirstDescendant(Window, condition, TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>
+    /// Activates a toolbar control, preferring the UIA InvokePattern over a simulated mouse click.
+    /// Invoke works on non-interactive CI agents where SendInput (used by mouse simulation) is denied.
+    /// </summary>
+    private static void InvokeOrClick(AutomationElement element, string controlDescription)
+    {
+        var invoke = element.Patterns.Invoke.PatternOrDefault;
+        if (invoke is not null)
         {
-            Focus();
-            var moreInvoke = more.Patterns.Invoke.PatternOrDefault;
-            if (moreInvoke is not null)
-                moreInvoke.Invoke();
-            else
-                more.Click();
-            element = UiRetry.FindFirstDescendant(
-                Window,
-                cf => cf.ByName(Names.DictionaryButton),
-                TimeSpan.FromSeconds(5));
+            invoke.Invoke();
+            return;
         }
 
-        return element;
+        var button = element.AsButton();
+        if (button is not null)
+        {
+            button.Click();
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"{controlDescription} control was found but is not invokable (ControlType={element.ControlType}).");
     }
 
     private void ExpandToolbarIfCollapsed(TimeSpan? timeout)

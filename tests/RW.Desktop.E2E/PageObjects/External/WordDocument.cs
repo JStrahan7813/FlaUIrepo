@@ -141,6 +141,64 @@ public sealed class WordDocument : RwPageBase
     }
 
     /// <summary>
+    /// Focuses the document surface and types <paramref name="text"/> one character at a time as
+    /// real keystrokes.
+    /// </summary>
+    /// <param name="text">Text to type. Keep it short — this is far slower than <see cref="TypeText"/>.</param>
+    /// <param name="perCharacterDelay">
+    /// Pause after each character. Defaults to <see cref="RwConfiguration.KeystrokeInterval"/>.
+    /// </param>
+    /// <remarks>
+    /// <para>
+    /// Prefer <see cref="TypeText"/> for ordinary text entry. This method exists for the one case
+    /// it cannot cover: Read&amp;Write features that react to typing. Read&amp;Write watches a
+    /// low-level keyboard hook (<c>WH_KEYBOARD_LL</c>) to build the word fragment it predicts from,
+    /// so a clipboard paste puts text in the document without producing any suggestions. The hook
+    /// does not filter injected input, so simulated keystrokes drive it exactly as a person would.
+    /// </para>
+    /// <para>
+    /// The pause between characters is a deliberate typing cadence, not a readiness wait — there is
+    /// no signal to poll for, because the prediction list is rebuilt asynchronously after each key.
+    /// </para>
+    /// </remarks>
+    public void TypeTextWithKeystrokes(string text, TimeSpan? perCharacterDelay = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(text);
+
+        var delay = perCharacterDelay ?? RwConfiguration.KeystrokeInterval;
+
+        FocusDocumentSurface();
+
+        foreach (var character in text)
+        {
+            Keyboard.Type(character);
+            if (delay > TimeSpan.Zero)
+                Thread.Sleep(delay);
+        }
+    }
+
+    /// <summary>
+    /// Focuses the document surface and presses a function key.
+    /// </summary>
+    /// <param name="functionKeyNumber">1 for <c>F1</c> through 12 for <c>F12</c>.</param>
+    /// <remarks>
+    /// While the Read&amp;Write Prediction window is open, Read&amp;Write's keyboard hook consumes
+    /// F1–F12 and inserts the suggestion at that position, so the key never reaches Word and F1 does
+    /// not open Word's Help pane. With the Prediction window closed, these keys behave normally.
+    /// </remarks>
+    public void PressFunctionKey(int functionKeyNumber)
+    {
+        if (functionKeyNumber is < 1 or > 12)
+            throw new ArgumentOutOfRangeException(
+                nameof(functionKeyNumber), functionKeyNumber, "Only F1 to F12 are supported.");
+
+        var key = Enum.Parse<VirtualKeyShort>($"F{functionKeyNumber}");
+
+        FocusDocumentSurface();
+        Keyboard.Type(key);
+    }
+
+    /// <summary>
     /// Inserts text at the current Word selection via COM late-binding.
     /// Does not require an Office Interop reference; uses <c>dynamic</c> dispatch.
     /// </summary>
@@ -313,6 +371,29 @@ public sealed class WordDocument : RwPageBase
             {
                 var selected = TryGetSelectedText(TimeSpan.FromSeconds(2));
                 return string.Equals(selected, expected, StringComparison.OrdinalIgnoreCase);
+            },
+            t,
+            RwConfiguration.ShortUiPoll).Result;
+    }
+
+    /// <summary>
+    /// Polls until the document text contains <paramref name="expected"/> (case-insensitive).
+    /// Use for text that arrives asynchronously, such as a word Read&amp;Write inserts itself.
+    /// </summary>
+    public bool WaitUntilDocumentContains(string expected, TimeSpan? timeout = null)
+    {
+        var t = timeout ?? RwConfiguration.DefaultUiTimeout;
+        return Retry.WhileFalse(
+            () =>
+            {
+                try
+                {
+                    return GetDocumentText().Contains(expected, StringComparison.OrdinalIgnoreCase);
+                }
+                catch
+                {
+                    return false;
+                }
             },
             t,
             RwConfiguration.ShortUiPoll).Result;
