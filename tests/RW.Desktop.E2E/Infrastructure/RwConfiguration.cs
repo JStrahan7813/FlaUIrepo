@@ -86,6 +86,40 @@ public static class RwConfiguration
             : DefaultKeystrokeIntervalMilliseconds);
 
     /// <summary>
+    /// How often to sample the target document while Read&amp;Write is speaking.
+    /// Override via <c>RW_E2E_SPEECH_POLL_MS</c>.
+    /// </summary>
+    /// <remarks>
+    /// This has to be shorter than a spoken word, because the tracking highlight is only observable
+    /// while it is on a given word — sampling slower than the voice means never seeing it move.
+    /// It cannot be much shorter either: each sample is a cross-process COM call to the same Word
+    /// instance Read&amp;Write is driving, and hammering it produces
+    /// <c>RPC_E_SERVERCALL_RETRYLATER</c> rather than more data.
+    /// </remarks>
+    public const int DefaultSpeechPollMilliseconds = 100;
+
+    public static TimeSpan SpeechPoll => TimeSpan.FromMilliseconds(
+        int.TryParse(Environment.GetEnvironmentVariable("RW_E2E_SPEECH_POLL_MS"), out var ms) && ms > 0
+            ? ms
+            : DefaultSpeechPollMilliseconds);
+
+    /// <summary>
+    /// How long to wait for speech to start and the tracking highlight to appear.
+    /// Override via <c>RW_E2E_SPEECH_TIMEOUT_SEC</c>.
+    /// </summary>
+    /// <remarks>
+    /// Generous because it covers the whole cold path: Read&amp;Write resolving Word as the target
+    /// window, loading the configured voice, and producing the first speech event. A timeout here
+    /// usually means no voice or no audio endpoint on the desktop, not a slow one.
+    /// </remarks>
+    public const int DefaultSpeechTimeoutSeconds = 45;
+
+    public static TimeSpan SpeechTimeout => TimeSpan.FromSeconds(
+        int.TryParse(Environment.GetEnvironmentVariable("RW_E2E_SPEECH_TIMEOUT_SEC"), out var s) && s > 0
+            ? s
+            : DefaultSpeechTimeoutSeconds);
+
+    /// <summary>
     /// Continuous clean period required after cleanup before launching Read&amp;Write.
     /// Override via <c>RW_E2E_POST_CLEANUP_SETTLE_SEC</c>.
     /// </summary>
@@ -194,6 +228,17 @@ public static class RwConfiguration
     }
 
     /// <summary>
+    /// Per-user Read&amp;Write profile directory — where
+    /// <c>copy-locale-profile-to-appdata.ps1</c> stages the licence and settings, and where
+    /// Read&amp;Write reads them from.
+    /// </summary>
+    public static string ReadAndWriteUserProfileDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "Texthelp",
+        "ReadAndWrite",
+        "12");
+
+    /// <summary>
     /// Expected location of the user licence file placed by <c>copy-locale-profile-to-appdata.ps1</c>.
     /// Used for diagnostics — tests do not inject or manage this file.
     /// </summary>
@@ -206,10 +251,17 @@ public static class RwConfiguration
                 return Environment.ExpandEnvironmentVariables(env.Trim());
 
             // Default: standard per-user RW licence location, works on any machine.
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            return Path.Combine(appData, "Texthelp", "ReadAndWrite", "12", "ReadAndWrite.licence");
+            return Path.Combine(ReadAndWriteUserProfileDirectory, "ReadAndWrite.licence");
         }
     }
+
+    /// <summary>
+    /// The settings profile Read&amp;Write actually reads. Its contents decide which toolbar buttons
+    /// exist and how speech highlighting behaves — see
+    /// <see cref="RwSpeechProfile"/>.
+    /// </summary>
+    public static string ReadAndWriteUserSettingsPath =>
+        Path.Combine(ReadAndWriteUserProfileDirectory, "RWSettings.xml");
 
     /// <summary>
     /// When <c>true</c> (default), <see cref="AiEyes"/> fails the test when no OpenAI API key is configured.

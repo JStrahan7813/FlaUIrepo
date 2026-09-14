@@ -11,7 +11,8 @@ using System.Linq;
 namespace RW.Desktop.E2E.PageObjects.Internal;
 
 /// <summary>
-/// Read&amp;W toolbar and chrome. Replace placeholder <see cref="AutomationIds"/> with values from Accessibility Insights.
+/// Read&amp;Write toolbar and chrome. Every selector here is verified against build 12.0.9726;
+/// confirm any new one with Accessibility Insights and record it in <c>docs/selectors.md</c>.
 /// </summary>
 public sealed class ReadWriteToolbar : RwPageBase
 {
@@ -20,23 +21,75 @@ public sealed class ReadWriteToolbar : RwPageBase
     {
     }
 
-    /// <summary>Example: Play / TTS control — set the real AutomationId from Accessibility Insights.</summary>
-    public Button? TryGetPlayButton(TimeSpan? timeout = null)
+    private Button? TryGetPlayButton(TimeSpan? timeout = null) =>
+        TryGetFeatureElement(AutomationIds.PlayButton, Names.PlayButton, timeout)?.AsButton();
+
+    /// <summary>Stop transport control.</summary>
+    public Button? TryGetStopButton(TimeSpan? timeout = null) =>
+        TryGetFeatureElement(AutomationIds.StopButton, Names.StopButton, timeout)?.AsButton();
+
+    /// <summary>
+    /// Starts speech. Read&amp;Write reads the target application's selection, or from its caret
+    /// when nothing is selected.
+    /// </summary>
+    public void ClickPlay(TimeSpan? timeout = null) =>
+        ClickTransport(AutomationIds.PlayButton, Names.PlayButton, timeout);
+
+    /// <summary>
+    /// Pauses speech. While paused Read&amp;Write disables Play, Forward and Rewind — see
+    /// <see cref="IsPlayEnabled"/>.
+    /// </summary>
+    public void ClickPause(TimeSpan? timeout = null) =>
+        ClickTransport(AutomationIds.PauseButton, Names.PauseButton, timeout);
+
+    /// <summary>
+    /// Stops speech, which also removes the tracking highlighting from the target document and
+    /// re-enables Play.
+    /// </summary>
+    public void ClickStop(TimeSpan? timeout = null) =>
+        ClickTransport(AutomationIds.StopButton, Names.StopButton, timeout);
+
+    /// <summary>
+    /// Whether Play is enabled — the only playback state Read&amp;Write exposes to UI Automation.
+    /// There is no <c>TogglePattern</c> and Stop is never disabled, but Play <em>is</em> disabled
+    /// while speech is paused, so pausing and checking this proves it really was speaking.
+    /// </summary>
+    public bool IsPlayEnabled(TimeSpan? timeout = null)
     {
-        var el = UiRetry.FindFirstDescendant(
-            Window,
-            cf => cf.ByAutomationId(AutomationIds.PlayButton),
-            timeout);
-        return el?.AsButton();
+        var play = TryGetPlayButton(timeout)
+                   ?? throw new InvalidOperationException(
+                       BuildTransportNotFoundMessage(AutomationIds.PlayButton, Names.PlayButton));
+
+        try
+        {
+            return play.IsEnabled;
+        }
+        catch (Exception ex) when (ex is COMException or ElementNotAvailableException)
+        {
+            return false;
+        }
     }
 
-    public void ClickPlay(TimeSpan? timeout = null)
+    /// <summary>
+    /// Polls until the Play button's enabled state equals <paramref name="expected"/>.
+    /// </summary>
+    public bool WaitUntilPlayEnabled(bool expected, TimeSpan? timeout = null)
     {
-        var btn = TryGetPlayButton(timeout)
-                  ?? throw new InvalidOperationException(
-                      $"Play button not found. Update {nameof(AutomationIds)}.{nameof(AutomationIds.PlayButton)}.");
-        Focus();
-        btn.Click();
+        return Retry.WhileFalse(
+            () =>
+            {
+                try
+                {
+                    return IsPlayEnabled(RwConfiguration.ShortUiPoll) == expected;
+                }
+                catch (InvalidOperationException)
+                {
+                    // Button momentarily absent while the toolbar re-lays itself out.
+                    return false;
+                }
+            },
+            timeout ?? RwConfiguration.DefaultUiTimeout,
+            RwConfiguration.ShortUiPoll).Result;
     }
 
     /// <summary>Dictionary tool on the toolbar (accessible name <c>Dictionary</c>).</summary>
@@ -185,14 +238,16 @@ public sealed class ReadWriteToolbar : RwPageBase
             && consecutiveExceptions < MaxConsecutiveExceptions;
     }
 
+    /// <summary>
+    /// Read&amp;Write builds every feature button's AutomationId as the feature name without spaces
+    /// plus <c>"Button"</c>, so these are stable across locales — unlike the captions in
+    /// <see cref="Names"/>.
+    /// </summary>
     private static class AutomationIds
     {
-        public const string PlayButton = "Play";
-
-        /// <summary>
-        /// Read&amp;Write builds each feature button's AutomationId as the feature name without
-        /// spaces plus "Button", so this one is stable across locales — unlike the caption.
-        /// </summary>
+        public const string PlayButton = "PlayButton";
+        public const string PauseButton = "PauseButton";
+        public const string StopButton = "StopButton";
         public const string PredictionButton = "PredictionButton";
     }
 
@@ -206,7 +261,50 @@ public sealed class ReadWriteToolbar : RwPageBase
         public const string HighlightButton = "Highlight Yellow";
         /// <summary>Caption comes from the same localised resource as the Prediction window title.</summary>
         public const string PredictionButton = "Prediction";
+        public const string PlayButton = "Play";
+        public const string PauseButton = "Pause";
+        public const string StopButton = "Stop";
     }
+
+    /// <summary>
+    /// Finds a feature button, preferring the locale-independent AutomationId over the caption and
+    /// falling back to the <c>More</c> overflow. Shared by Prediction and the transport controls.
+    /// </summary>
+    private AutomationElement? TryGetFeatureElement(string automationId, string name, TimeSpan? timeout)
+    {
+        ExpandToolbarIfCollapsed(TimeSpan.FromSeconds(3));
+
+        var element = UiRetry.FindFirstDescendant(
+            Window,
+            cf => cf.ByAutomationId(automationId),
+            timeout ?? RwConfiguration.DefaultUiTimeout);
+
+        element ??= UiRetry.FindFirstDescendant(
+            Window,
+            cf => cf.ByControlType(ControlType.Button).And(cf.ByName(name)),
+            TimeSpan.FromSeconds(2));
+
+        return element ?? TryFindInOverflowMenu(cf => cf.ByAutomationId(automationId));
+    }
+
+    /// <summary>
+    /// Activates a transport control. Deliberately no <c>Focus()</c> call: Read&amp;Write reads
+    /// whatever is the Win32 foreground window, so focusing the toolbar makes it read itself.
+    /// </summary>
+    private void ClickTransport(string automationId, string name, TimeSpan? timeout)
+    {
+        var element = TryGetFeatureElement(automationId, name, timeout)
+                      ?? throw new InvalidOperationException(
+                          BuildTransportNotFoundMessage(automationId, name));
+
+        InvokeOrClick(element, name);
+    }
+
+    private string BuildTransportNotFoundMessage(string automationId, string name) =>
+        $"{name} button not found (Button named \"{name}\", AutomationId \"{automationId}\"). "
+        + $"Visible toolbar buttons: {GetButtonNamesSnapshot()}. "
+        + $"Check AppBar/FeatureItem[@FeatureName='{name}']/@FeatureStatus in the staged settings "
+        + "profile — the exam profile turns Stop off while leaving Play, Pause, Rewind and Forward on.";
 
     private AutomationElement? TryGetDictionaryElement(TimeSpan? timeout)
     {
@@ -226,23 +324,8 @@ public sealed class ReadWriteToolbar : RwPageBase
     /// Finds the Prediction button, preferring the locale-independent AutomationId over the
     /// caption, and opening the <c>More</c> overflow if the toolbar is too narrow to show it.
     /// </summary>
-    private AutomationElement? TryGetPredictionElement(TimeSpan? timeout)
-    {
-        ExpandToolbarIfCollapsed(TimeSpan.FromSeconds(3));
-
-        var t = timeout ?? RwConfiguration.DefaultUiTimeout;
-        var element = UiRetry.FindFirstDescendant(
-            Window,
-            cf => cf.ByAutomationId(AutomationIds.PredictionButton),
-            t);
-
-        element ??= UiRetry.FindFirstDescendant(
-            Window,
-            cf => cf.ByControlType(ControlType.Button).And(cf.ByName(Names.PredictionButton)),
-            TimeSpan.FromSeconds(2));
-
-        return element ?? TryFindInOverflowMenu(cf => cf.ByAutomationId(AutomationIds.PredictionButton));
-    }
+    private AutomationElement? TryGetPredictionElement(TimeSpan? timeout) =>
+        TryGetFeatureElement(AutomationIds.PredictionButton, Names.PredictionButton, timeout);
 
     /// <summary>
     /// Opens the <c>More</c> overflow menu, if the toolbar has one, and looks for the control again.

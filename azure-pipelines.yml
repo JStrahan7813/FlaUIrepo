@@ -1,0 +1,256 @@
+# Read&Write desktop E2E UI tests. YAML equivalent of classic definition 2074
+# ("RW Windows Fla UI Automation Tests-qaBuildAgent-runTests"); keep the two in step.
+#
+# Real UI tests on a real desktop: they take the foreground and kill ReadAndWrite, Notepad,
+# chrome and WINWORD by name. Dedicated agent only, session ACTIVE not disconnected.
+# Sequential by design - concurrent UI tests fight over focus. Manual/scheduled only.
+trigger: none
+pr: none
+
+parameters:
+# --- What to test against -----------------------------------------------------------------------
+# latest   - newest successful run of definition 1604, so a run always tests current code.
+# specific - pin to rwBuildRunId below, to reproduce a failure against one known build.
+- name: rwBuildVersion
+  displayName: 'RW build to test'
+  type: string
+  default: latest
+  values:
+  - latest
+  - specific
+
+- name: rwBuildRunId
+  displayName: 'RWBuildOutput: run id (pipelineId) of definition 1604, used only when specific'
+  type: string
+  default: '533123'
+
+# --- Which tests to run -------------------------------------------------------------------------
+# One entry per scenario, in run order; comment one out to drop it. needsOpenAiKey is true only for
+# scenarios whose AiEyes vision assertion needs gptKey.
+- name: tests
+  displayName: 'Test scenarios (run in order)'
+  type: object
+  default:
+  - name: 'Chrome highlight Test'
+    script: './scripts/test-scripts/run-chrome-highlight-all-test.ps1'
+    needsOpenAiKey: true
+  - name: 'Word Dictionary Test'
+    script: './scripts/test-scripts/run-word-dictionary-test.ps1'
+    needsOpenAiKey: false
+  - name: 'Word Prediction Test'
+    script: './scripts/test-scripts/run-word-prediction-test.ps1'
+    needsOpenAiKey: false
+  - name: 'Notepad Dictionary Test'
+    script: './scripts/test-scripts/run-dictionary-test.ps1'
+    needsOpenAiKey: false
+  - name: 'Word Highlight Test'
+    script: './scripts/test-scripts/run-word-highlight-test.ps1'
+    needsOpenAiKey: true
+  # Plays audible speech; needs a voice and an audio device on the agent.
+  - name: 'Word Speech Highlight Test'
+    script: './scripts/test-scripts/run-word-speech-highlight-test.ps1'
+    needsOpenAiKey: true
+
+# --- Agent maintenance steps, off for a normal run ----------------------------------------------
+# Queue-time checkboxes for provisioning or repairing an agent.
+- name: uninstallAndCleanAgent
+  displayName: 'Uninstall RW and remove AppData / installation folders first'
+  type: boolean
+  default: false
+- name: downloadRwInstaller
+  displayName: 'Also download the RW installer (needed only for a full install)'
+  type: boolean
+  default: false
+- name: runInitialSmokeTest
+  displayName: 'Run initial test to populate AppData and check the toolbar loads'
+  type: boolean
+  default: false
+- name: copyFixturesToAppData
+  displayName: 'Copy licence and settings fixtures into AppData'
+  type: boolean
+  default: false
+- name: publishTrxResults
+  displayName: 'Publish TRX test results (in addition to Allure)'
+  type: boolean
+  default: false
+- name: cleanAgentDirectories
+  displayName: 'Clean agent directories after the run'
+  type: boolean
+  default: false
+
+variables:
+- group: RW-E2E-Secrets
+
+pool:
+  name: QAauto11
+
+jobs:
+- job: run_ui_tests
+  displayName: 'Agent job 1'
+  timeoutInMinutes: 60
+  cancelTimeoutInMinutes: 5
+  workspace:
+    clean: all
+
+  steps:
+  - checkout: self
+    clean: true
+    fetchTags: true
+
+  # ----------------------------------------------------------------------------------------------
+  # Desktop and toolchain
+  # ----------------------------------------------------------------------------------------------
+  # Fails fast if the agent's session is disconnected.
+  - task: PowerShell@2
+    displayName: 'Prepare Desktop UI'
+    inputs:
+      targetType: filePath
+      filePath: './scripts/prepMachine/prepare-ui-test-desktop.ps1'
+
+  - task: UseDotNet@2
+    displayName: 'Use .NET Core sdk 8.x'
+    inputs:
+      version: 8.x
+      checkForExistingVersion: true
+
+  - ${{ if eq(parameters.uninstallAndCleanAgent, true) }}:
+    - task: PowerShell@2
+      displayName: 'Uninstall and remove appdata and other installation folders'
+      inputs:
+        targetType: filePath
+        filePath: './scripts/prepMachine/uninstall-clean-agent.ps1'
+      continueOnError: true
+      condition: always()
+
+  # ----------------------------------------------------------------------------------------------
+  # Read&Write build under test
+  # ----------------------------------------------------------------------------------------------
+  - task: DownloadPipelineArtifact@2
+    displayName: 'Download Pipeline Artifact (RWBuildOutput)'
+    inputs:
+      buildType: specific
+      project: 'b145dea6-7dfd-4d74-b01e-38a5c1934b0a'
+      definition: 1604
+      buildVersionToDownload: ${{ parameters.rwBuildVersion }}
+      pipelineId: ${{ parameters.rwBuildRunId }}
+      artifactName: RWBuildOutput
+      targetPath: '$(Build.SourcesDirectory)'
+
+  - ${{ if eq(parameters.downloadRwInstaller, true) }}:
+    - task: DownloadPipelineArtifact@2
+      displayName: 'Download RW Installer (only if needed for full install)'
+      inputs:
+        buildType: specific
+        project: 'b145dea6-7dfd-4d74-b01e-38a5c1934b0a'
+        definition: 1604
+        buildVersionToDownload: ${{ parameters.rwBuildVersion }}
+        pipelineId: ${{ parameters.rwBuildRunId }}
+        artifactName: 'ReadAndWriteSelfExtractingExe_workplace'
+        targetPath: '$(Build.SourcesDirectory)'
+
+  # Paths passed explicitly: prepRWBuildOutput scripts fall back to a shallow repo-root guess.
+  - task: PowerShell@2
+    displayName: 'Unzip RW Build Output'
+    inputs:
+      targetType: filePath
+      filePath: './scripts/prepRWBuildOutput/extract-rwbuildoutput.ps1'
+      arguments: >
+        -ZipFile "$(Build.SourcesDirectory)\RWBuildOutput.zip"
+        -Destination "$(Build.SourcesDirectory)\installers\RWBuildOutput"
+
+  # ----------------------------------------------------------------------------------------------
+  # Build the test project
+  # ----------------------------------------------------------------------------------------------
+  # Solution named explicitly: the RW drop sits under Build.SourcesDirectory, so a glob reaches it.
+  - task: DotNetCoreCLI@2
+    displayName: 'dotnet restore'
+    inputs:
+      command: restore
+      projects: 'RW.Desktop.E2E.sln'
+
+  - task: DotNetCoreCLI@2
+    displayName: 'dotnet build'
+    inputs:
+      command: build
+      projects: 'RW.Desktop.E2E.sln'
+      arguments: '--configuration Release'
+
+  # ----------------------------------------------------------------------------------------------
+  # Profile staging and pre-test cleanup
+  # ----------------------------------------------------------------------------------------------
+  - task: PowerShell@2
+    displayName: 'Clean before tests'
+    inputs:
+      targetType: filePath
+      filePath: './scripts/clean-before-tests.ps1'
+
+  - ${{ if eq(parameters.runInitialSmokeTest, true) }}:
+    - task: PowerShell@2
+      displayName: 'Run Initial Test to populate Appdata and check Toolbar loads from exe'
+      inputs:
+        targetType: filePath
+        filePath: './scripts/test-scripts/run-simple-test.ps1'
+      continueOnError: true
+
+  - ${{ if eq(parameters.copyFixturesToAppData, true) }}:
+    - task: PowerShell@2
+      displayName: 'Add License and Settings Files to Appdata'
+      inputs:
+        targetType: filePath
+        filePath: './scripts/prepRWBuildOutput/copy-fixtures-to-appdata.ps1'
+
+  # ----------------------------------------------------------------------------------------------
+  # Test scenarios
+  # ----------------------------------------------------------------------------------------------
+  # continueOnError lets the suite finish; Allure carries the real verdicts. Cleanup between
+  # scenarios stops RW, Notepad and Chrome, but not Word - each Word runner handles that itself.
+  - ${{ each test in parameters.tests }}:
+    - task: PowerShell@2
+      displayName: 'Run ${{ test.name }}'
+      inputs:
+        targetType: filePath
+        filePath: ${{ test.script }}
+      continueOnError: true
+      ${{ if eq(test.needsOpenAiKey, true) }}:
+        env:
+          gptKey: $(gptKey)
+
+    - task: PowerShell@2
+      displayName: 'Clean between tests (after ${{ test.name }})'
+      inputs:
+        targetType: filePath
+        filePath: './scripts/clean-between-tests.ps1'
+
+  # ----------------------------------------------------------------------------------------------
+  # Results
+  # ----------------------------------------------------------------------------------------------
+  - ${{ if eq(parameters.publishTrxResults, true) }}:
+    - task: PublishTestResults@2
+      displayName: 'Publish Test Results **/*.trx'
+      inputs:
+        testResultsFormat: VSTest
+        testResultsFiles: '**/*.trx'
+        searchFolder: '$(Build.SourcesDirectory)'
+        mergeTestResults: true
+        failTaskOnFailedTests: true
+        testRunTitle: 'E2E Tests'
+      condition: always()
+
+  - task: qameta.allure-azure-pipelines.PublishAllureReport.PublishAllureReport@2
+    displayName: 'Publish Allure Report'
+    inputs:
+      allureVersion: 2.27.0
+      testResultsDir: '$(Build.SourcesDirectory)/allure-results'
+      reportName: 'Test Results'
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish Allure Artifact'
+    inputs:
+      targetPath: '$(Build.SourcesDirectory)/allure-results'
+      artifact: 'allure-results'
+
+  - ${{ if eq(parameters.cleanAgentDirectories, true) }}:
+    - task: mspremier.PostBuildCleanup.PostBuildCleanup-task.PostBuildCleanup@4
+      displayName: 'Clean Agent Directories'
+      continueOnError: true
+      condition: succeededOrFailed()

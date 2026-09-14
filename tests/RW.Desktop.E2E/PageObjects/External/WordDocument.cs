@@ -5,6 +5,7 @@ using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
 using FlaUI.Core.WindowsAPI;
+using NUnit.Framework;
 using RW.Desktop.E2E.Infrastructure;
 
 namespace RW.Desktop.E2E.PageObjects.External;
@@ -202,37 +203,12 @@ public sealed class WordDocument : RwPageBase
     /// Inserts text at the current Word selection via COM late-binding.
     /// Does not require an Office Interop reference; uses <c>dynamic</c> dispatch.
     /// </summary>
-    private static bool TryInsertTextViaCom(string text)
-    {
-        try
-        {
-            // Marshal.GetActiveObject is not available in .NET 5+; use P/Invoke instead.
-            CLSIDFromProgID("Word.Application", out var clsid);
-            GetActiveObject(ref clsid, IntPtr.Zero, out var obj);
-            dynamic wordApp = obj;
-            wordApp.Selection.TypeText(text);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    private static bool TryInsertTextViaCom(string text) =>
+        WordComInterop.TryUse(wordApp => wordApp.Selection.TypeText(text));
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
-
-    [DllImport("ole32.dll")]
-    private static extern int CLSIDFromProgID(
-        [MarshalAs(UnmanagedType.LPWStr)] string lpszProgID,
-        out Guid pclsid);
-
-    [DllImport("oleaut32.dll")]
-    private static extern int GetActiveObject(
-        ref Guid rclsid,
-        IntPtr pvReserved,
-        [MarshalAs(UnmanagedType.IUnknown)] out object ppunk);
 
     private static IntPtr TryGetHwnd(AutomationElement? element)
     {
@@ -306,18 +282,8 @@ public sealed class WordDocument : RwPageBase
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
     }
 
-    private static bool TrySelectAllViaCom()
-    {
-        try
-        {
-            CLSIDFromProgID("Word.Application", out var clsid);
-            GetActiveObject(ref clsid, IntPtr.Zero, out var obj);
-            dynamic wordApp = obj;
-            wordApp.Selection.WholeStory();
-            return true;
-        }
-        catch { return false; }
-    }
+    private static bool TrySelectAllViaCom() =>
+        WordComInterop.TryUse(wordApp => wordApp.Selection.WholeStory());
 
     /// <summary>
     /// Returns the currently selected text, trying COM first (reflects the real Win32
@@ -348,16 +314,11 @@ public sealed class WordDocument : RwPageBase
 
     private static string? TryGetSelectedTextViaCom()
     {
-        try
-        {
-            CLSIDFromProgID("Word.Application", out var clsid);
-            GetActiveObject(ref clsid, IntPtr.Zero, out var obj);
-            dynamic wordApp = obj;
-            string text = wordApp.Selection.Text;
-            // Word appends \r to every paragraph mark; strip trailing whitespace.
-            return text?.Trim('\r', '\n', ' ', '\t');
-        }
-        catch { return null; }
+        string? text = null;
+        WordComInterop.TryUse(wordApp => text = wordApp.Selection.Text as string);
+
+        // Word appends \r to every paragraph mark; strip trailing whitespace.
+        return text?.Trim('\r', '\n', ' ', '\t');
     }
 
     /// <summary>
@@ -430,6 +391,236 @@ public sealed class WordDocument : RwPageBase
         {
             // Window is not yet interactive; document should appear once loading completes.
         }
+    }
+
+    /// <summary>
+    /// Collapses the selection to the start of the document. Read&amp;Write reads from the caret
+    /// when nothing is selected, and a collapsed caret is the clean baseline that makes any later
+    /// selection attributable to its tracking.
+    /// </summary>
+    public void MoveCaretToStart()
+    {
+        FocusDocumentSurface();
+
+        if (WordComInterop.TryUse(wordApp => wordApp.Selection.HomeKey(WdStory)))
+            return;
+
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.HOME);
+    }
+
+    /// <summary>Word's <c>WdUnits.wdStory</c>, for <c>Selection.HomeKey</c>.</summary>
+    private const int WdStory = 6;
+
+    /// <summary>
+    /// The current Word selection, or <c>null</c> when Word could not be reached. The cheap sample
+    /// used while polling: during speech the selection <em>is</em> the word being spoken.
+    /// </summary>
+    public WordSelectionSnapshot? TryGetSelectionSnapshot()
+    {
+        WordSelectionSnapshot? snapshot = null;
+        WordComInterop.TryUse(wordApp => snapshot = ReadSelection(wordApp));
+        return snapshot;
+    }
+
+    /// <summary>
+    /// The highlighted run and the selection inside it, or <c>null</c> when nothing is highlighted.
+    /// Describes only the <em>first</em> contiguous run, which is all speech tracking produces —
+    /// so do not use it on a document that already carries study highlights. Walks every word, so
+    /// it is far more expensive than <see cref="TryGetSelectionSnapshot"/>.
+    /// </summary>
+    public WordSpeechHighlight? TryReadSpeechHighlight()
+    {
+        WordSpeechHighlight? sample = null;
+
+        WordComInterop.TryUse(wordApp =>
+        {
+            var selection = ReadSelection(wordApp);
+            dynamic document = wordApp.ActiveDocument;
+            dynamic content = document.Content;
+
+            // One property read answers the common polling case. Over a mixed range Word reports
+            // wdUndefined, and over a clean document wdNoHighlight — so only this value being
+            // "no highlight" proves there is nothing to describe.
+            if ((int)content.HighlightColorIndex == WordSpeechHighlight.NoHighlightColorIndex)
+                return;
+
+            dynamic words = content.Words;
+            var wordCount = (int)words.Count;
+
+            var runStart = -1;
+            var runEnd = -1;
+            var runColor = WordSpeechHighlight.UndefinedColorIndex;
+
+            for (var i = 1; i <= wordCount; i++)
+            {
+                dynamic word = words.Item(i);
+                var color = (int)word.HighlightColorIndex;
+
+                if (color != WordSpeechHighlight.NoHighlightColorIndex)
+                {
+                    if (runStart < 0)
+                        runStart = (int)word.Start;
+
+                    runEnd = (int)word.End;
+
+                    if (color != WordSpeechHighlight.UndefinedColorIndex)
+                        runColor = color;
+                }
+                else if (runStart >= 0)
+                {
+                    break;
+                }
+            }
+
+            if (runStart < 0)
+                return;
+
+            var text = document.Range(runStart, runEnd).Text as string;
+            sample = new WordSpeechHighlight(runColor, NormalizeText(text), runStart, runEnd, selection);
+        });
+
+        return sample;
+    }
+
+    /// <summary>
+    /// Samples the document while Read&amp;Write reads it aloud, until
+    /// <paramref name="minimumDistinctWords"/> distinct spoken words have been seen and both
+    /// tracking layers have been observed together. <paramref name="onWordTracked"/> fires
+    /// synchronously for each new word, which is when a screenshot of live tracking can be taken;
+    /// exceptions from it are logged, not thrown.
+    /// </summary>
+    /// <remarks>
+    /// Polling, not events: Read&amp;Write exposes nothing to subscribe to, so words spoken between
+    /// samples are missed. That is why sightings are counted separately from distinct words.
+    /// </remarks>
+    public SpeechTrackingObservation ObserveSpeechTracking(
+        int minimumDistinctWords = 2,
+        TimeSpan? timeout = null,
+        Action<string>? onWordTracked = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(minimumDistinctWords, 1);
+
+        var spokenWords = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        WordSpeechHighlight? firstCoherent = null;
+        var sightings = 0;
+
+        // Retry as a sampling loop: the condition accumulates as it polls.
+        Retry.WhileFalse(
+            () =>
+            {
+                var selection = TryGetSelectionSnapshot();
+
+                if (selection is { IsCollapsed: false, Text.Length: > 0 })
+                {
+                    sightings++;
+
+                    if (seen.Add(selection.Text))
+                    {
+                        spokenWords.Add(selection.Text);
+                        TestContext.Progress.WriteLine($"[RW_E2E] Speech tracking reached '{selection.Text}'");
+                        Notify(onWordTracked, selection.Text);
+                    }
+
+                    // Only worth the expensive read once something is selected.
+                    if (firstCoherent is null)
+                    {
+                        var sample = TryReadSpeechHighlight();
+                        if (sample is { SelectionInsideHighlight: true })
+                        {
+                            firstCoherent = sample;
+                            TestContext.Progress.WriteLine($"[RW_E2E] Dual-color tracking observed: {sample}");
+                        }
+                    }
+                }
+
+                return firstCoherent is not null && spokenWords.Count >= minimumDistinctWords;
+            },
+            timeout ?? RwConfiguration.SpeechTimeout,
+            RwConfiguration.SpeechPoll);
+
+        return new SpeechTrackingObservation(spokenWords, firstCoherent, sightings);
+    }
+
+    /// <summary>
+    /// Polls until nothing is highlighted <em>and</em> the selection is collapsed — both layers of
+    /// tracking gone, which is what Stop restores. A failed read does not count as cleared, so
+    /// this cannot pass by losing Word.
+    /// </summary>
+    public bool WaitUntilSpeechHighlightingCleared(TimeSpan? timeout = null)
+    {
+        return Retry.WhileFalse(
+            () =>
+            {
+                var cleared = false;
+                var read = WordComInterop.TryUse(wordApp =>
+                {
+                    var noHighlight = (int)wordApp.ActiveDocument.Content.HighlightColorIndex
+                                      == WordSpeechHighlight.NoHighlightColorIndex;
+                    var selectionCollapsed = (int)wordApp.Selection.Start >= (int)wordApp.Selection.End;
+                    cleared = noHighlight && selectionCollapsed;
+                });
+
+                return read && cleared;
+            },
+            timeout ?? RwConfiguration.DefaultUiTimeout,
+            RwConfiguration.SpeechPoll).Result;
+    }
+
+    /// <summary>Diagnostic description of the document's current highlight/selection state.</summary>
+    public string GetSpeechHighlightSnapshot()
+    {
+        try
+        {
+            var highlight = TryReadSpeechHighlight();
+            if (highlight is not null)
+                return highlight.ToString();
+
+            var selection = TryGetSelectionSnapshot();
+            return selection is null
+                ? "<Word unreachable>"
+                : $"no highlighting; selection is {selection}";
+        }
+        catch (Exception ex)
+        {
+            return $"<unavailable: {ex.Message}>";
+        }
+    }
+
+    /// <summary>Evidence capture must never end the observation it is evidence of.</summary>
+    private static void Notify(Action<string>? callback, string word)
+    {
+        try
+        {
+            callback?.Invoke(word);
+        }
+        catch (Exception ex)
+        {
+            TestContext.WriteLine($"[RW_E2E] Speech tracking callback failed: {ex.Message}");
+        }
+    }
+
+    private static WordSelectionSnapshot ReadSelection(dynamic wordApp)
+    {
+        dynamic selection = wordApp.Selection;
+        var start = (int)selection.Start;
+        var end = (int)selection.End;
+        var text = start < end ? selection.Text as string : string.Empty;
+
+        return new WordSelectionSnapshot(start, end, NormalizeText(text));
+    }
+
+    /// <summary>
+    /// Collapses Word's paragraph/cell marks and whitespace runs to single spaces, so text read
+    /// back from Word compares against a plain string written in a test.
+    /// </summary>
+    public static string NormalizeText(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return string.Empty;
+
+        var cleaned = new string(text.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
+        return string.Join(' ', cleaned.Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
     private static bool HasDocumentPane(Window w)

@@ -92,7 +92,7 @@ public static class AiEyes
     /// <c>tests/RW.Desktop.E2E/screenshots/</c> for manual review.
     /// Then asks the vision model <paramref name="prompt"/> and asserts the response contains <paramref name="responseMustContain"/> (e.g. <c>Yes</c>).
     /// </summary>
-    public static async Task CheckAsync(
+    public static Task CheckAsync(
         AutomationElement element,
         string prompt,
         string responseMustContain,
@@ -102,43 +102,39 @@ public static class AiEyes
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(element);
-        if (string.IsNullOrWhiteSpace(prompt))
-            throw new ArgumentException("Prompt is required.", nameof(prompt));
         if (string.IsNullOrWhiteSpace(imageFileName))
             throw new ArgumentException("Image file name is required.", nameof(imageFileName));
 
-        if (string.IsNullOrWhiteSpace(RwConfiguration.OpenAiApiKey))
-        {
-            const string msg = "OpenAI API key not set. Set gptKey or OPENAI_API_KEY (Windows user/machine env is supported).";
-            if (RwConfiguration.RequireAiKey)
-                Assert.Fail(msg);
-            else
-                Assert.Ignore(msg);
-        }
+        RequireApiKeyOrStop();
 
-        try
-        {
-            element.Focus();
-        }
-        catch
-        {
-            // Focus is best-effort (some hosts do not support it); capture still works if visible.
-        }
+        return CheckCapturedAsync(
+            CaptureOnly(element, imageFileName), prompt, responseMustContain, temperature, imageDetail, cancellationToken);
+    }
 
-        using var bitmap = element.Capture();
-        byte[] pngBytes;
-        using (var ms = new MemoryStream())
-        {
-            bitmap.Save(ms, ImageFormat.Png);
-            pngBytes = ms.ToArray();
-        }
+    /// <summary>
+    /// Same check as <see cref="CheckAsync"/>, but on a PNG already written by <see cref="CaptureOnly"/>.
+    /// Use it when the moment worth photographing cannot wait for the request: a frame taken while
+    /// speech is in flight would be stale by the time the model answered.
+    /// </summary>
+    public static async Task CheckCapturedAsync(
+        string imagePath,
+        string prompt,
+        string responseMustContain,
+        double temperature,
+        string imageDetail,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(imagePath))
+            throw new ArgumentException("Image path is required.", nameof(imagePath));
+        if (string.IsNullOrWhiteSpace(prompt))
+            throw new ArgumentException("Prompt is required.", nameof(prompt));
 
-        var outputDir = ResolveScreenshotOutputDirectory();
-        Directory.CreateDirectory(outputDir);
-        var outPath = Path.Combine(outputDir, imageFileName);
-        await File.WriteAllBytesAsync(outPath, pngBytes, cancellationToken).ConfigureAwait(false);
+        RequireApiKeyOrStop();
 
-        try { AllureApi.AddAttachment(imageFileName, "image/png", outPath); }
+        var pngBytes = await File.ReadAllBytesAsync(imagePath, cancellationToken).ConfigureAwait(false);
+        var imageFileName = Path.GetFileName(imagePath);
+
+        try { AllureApi.AddAttachment(imageFileName, "image/png", imagePath); }
         catch { /* Allure not available in all run contexts */ }
 
         var imageBase64 = Convert.ToBase64String(pngBytes);
@@ -147,6 +143,8 @@ public static class AiEyes
             throw new InvalidOperationException(
                 "aiEyesCheck: screenshot produced empty or tiny image; check element visibility and bounding rectangle.");
         }
+
+        TestContext.WriteLine($"[AiEyes] Asking about {imageFileName}: {prompt}");
 
         var aiResponse = await AskAboutImageAsync(imageBase64, prompt, temperature, imageDetail, cancellationToken)
             .ConfigureAwait(false);
@@ -157,6 +155,22 @@ public static class AiEyes
             Assert.Fail("AI response was empty or API key was missing.");
 
         Assert.That(aiResponse, Does.Contain(responseMustContain));
+    }
+
+    /// <summary>
+    /// Fails — or ignores, when <see cref="RwConfiguration.RequireAiKey"/> is off — before any
+    /// request is attempted without a key.
+    /// </summary>
+    private static void RequireApiKeyOrStop()
+    {
+        if (!string.IsNullOrWhiteSpace(RwConfiguration.OpenAiApiKey))
+            return;
+
+        const string msg = "OpenAI API key not set. Set gptKey or OPENAI_API_KEY (Windows user/machine env is supported).";
+        if (RwConfiguration.RequireAiKey)
+            Assert.Fail(msg);
+        else
+            Assert.Ignore(msg);
     }
 
     private static string NormalizeDetail(string imageDetail)

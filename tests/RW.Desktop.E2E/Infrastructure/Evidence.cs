@@ -30,6 +30,13 @@ public static class Evidence
         return AllureApi.Step(name, body);
     }
 
+    /// <summary>Runs an asynchronous <paramref name="body"/> as a named Allure step.</summary>
+    public static Task StepAsync(string name, Func<Task> body)
+    {
+        LogStep(name);
+        return AllureApi.Step(name, body);
+    }
+
     /// <summary>Records a step that has no body of its own (an observation or a decision).</summary>
     public static void Note(string name)
     {
