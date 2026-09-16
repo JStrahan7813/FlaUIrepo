@@ -271,6 +271,14 @@ public static class RwConfiguration
         !string.Equals(Environment.GetEnvironmentVariable("RW_E2E_REQUIRE_AI_KEY"), "false", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    /// When <c>true</c>, Read&amp;Write and the host app are launched once and shared by every test in
+    /// the run instead of being restarted around each one. Set <c>RW_E2E_RUN_MODE=fast</c> to opt in;
+    /// only worth it for a run grouped by host app, as the pipeline's fast mode does.
+    /// </summary>
+    public static bool IsFastRunMode =>
+        string.Equals(Environment.GetEnvironmentVariable("RW_E2E_RUN_MODE"), "fast", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// OpenAI API key for <see cref="AiEyes"/> vision checks. Same names as the JS example (<c>process.env.gptKey</c>):
     /// <c>gptKey</c> first, then <c>OPENAI_API_KEY</c>. On Windows, also reads User/Machine persisted variables
     /// (System Properties → Environment Variables) when the current process block does not yet include them.

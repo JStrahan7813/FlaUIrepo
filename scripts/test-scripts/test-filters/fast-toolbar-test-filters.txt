@@ -1,0 +1,4 @@
+# Fast-mode group 1: Read&Write toolbar with Notepad. No Office or browser host.
+# One FullyQualifiedName fragment per line; the whole file runs as ONE dotnet test invocation,
+# sharing a single Read&Write instance. Lines starting with # are ignored.
+ReadWriteBasicTests.Notepad_SelectWord_DictionaryToolbar_OpensDictionaryDialog

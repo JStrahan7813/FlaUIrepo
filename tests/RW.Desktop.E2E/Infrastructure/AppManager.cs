@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using FlaUI.Core;
 using FlaUI.Core.Tools;
 using FlaUI.UIA3;
@@ -8,14 +9,29 @@ namespace RW.Desktop.E2E.Infrastructure;
 /// <summary>
 /// Owns <see cref="Application"/> instances for Read&amp;Write and target apps.
 /// Always bring the target app to a ready state before driving the R&amp;W toolbar.
-/// Attached processes are not closed on dispose; launched processes are closed.
+/// Attached processes are not closed on dispose; launched processes are closed - except in fast
+/// mode, where they outlive the test and are closed once at the end of the run.
 /// </summary>
-public sealed class AppManager : IDisposable 
+public sealed class AppManager : IDisposable
 {
     private readonly List<(Application App, bool CloseOnDispose)> _tracked = [];
-    private bool _disposed;  
+    private readonly bool _reuseLaunchedApps;
+    private bool _disposed;
 
     public UIA3Automation Automation { get; } = new();
+
+    /// <param name="reuseLaunchedApps">
+    /// Attach to the app instances this run already launched instead of starting fresh ones, and
+    /// leave them running on dispose. Fast mode only — see <see cref="RwConfiguration.IsFastRunMode"/>.
+    /// </param>
+    public AppManager(bool reuseLaunchedApps = false)
+    {
+        _reuseLaunchedApps = reuseLaunchedApps;
+    }
+
+    /// <summary>True when this run already owns a running <paramref name="kind"/> to attach to.</summary>
+    public bool HasLiveApp(RwAppKind kind) =>
+        _reuseLaunchedApps && RwFastSession.TryGetLiveProcessId(kind, out _);
 
     public Application AttachReadAndWrite()
     {
@@ -34,6 +50,9 @@ public sealed class AppManager : IDisposable
     /// </remarks>
     public Application LaunchReadAndWrite()
     {
+        if (TryAttachReusedApp(RwAppKind.ReadAndWrite, out var reused))
+            return reused;
+
         var path = RwConfiguration.ReadAndWriteExecutablePath;
         if (string.IsNullOrWhiteSpace(path))
             throw new InvalidOperationException(
@@ -55,7 +74,7 @@ public sealed class AppManager : IDisposable
             throw new InvalidOperationException(
                 $"Read&Write process '{RwConfiguration.ReadAndWriteProcessName}' did not expose any UIA-accessible windows within the timeout.");
 
-        return Track(app, closeOnDispose: true);
+        return TrackLaunched(app, RwAppKind.ReadAndWrite);
     }
 
     /// <summary>
@@ -83,6 +102,9 @@ public sealed class AppManager : IDisposable
     /// </summary>
     public Application LaunchNotepad()
     {
+        if (TryAttachReusedApp(RwAppKind.Notepad, out var reused))
+            return reused;
+
         var notepadPath = RwConfiguration.NotepadExecutablePath;
         if (string.IsNullOrWhiteSpace(notepadPath))
             throw new InvalidOperationException(
@@ -113,7 +135,7 @@ public sealed class AppManager : IDisposable
                 $"Notepad did not expose a main window in {RwConfiguration.NotepadLaunchTimeout.TotalSeconds:0}s. " +
                 "If this is a cloud agent, verify it has an interactive desktop session and consider increasing RW_E2E_NOTEPAD_LAUNCH_TIMEOUT_SEC.");
 
-        return Track(app, closeOnDispose: true);
+        return TrackLaunched(app, RwAppKind.Notepad);
     }
 
     /// <summary>
@@ -240,6 +262,14 @@ public sealed class AppManager : IDisposable
     /// </summary>
     public Application LaunchWord()
     {
+        if (TryAttachReusedApp(RwAppKind.Word, out var reused))
+        {
+            // Every test in a fast-mode run gets the same Word, so hand it the blank document a
+            // fresh launch would have opened - typed text and highlight formatting must not carry over.
+            WordComInterop.TryStartBlankDocument();
+            return reused;
+        }
+
         var wordPath = RwConfiguration.WordExecutablePath;
         if (string.IsNullOrWhiteSpace(wordPath))
             throw new InvalidOperationException(
@@ -269,7 +299,7 @@ public sealed class AppManager : IDisposable
                 $"Word did not expose a main window in {RwConfiguration.WordLaunchTimeout.TotalSeconds:0}s. " +
                 "Verify Word is installed and the agent has an interactive desktop session.");
 
-        return Track(app, closeOnDispose: true);
+        return TrackLaunched(app, RwAppKind.Word);
     }
 
     public Application AttachWord()
@@ -339,6 +369,9 @@ public sealed class AppManager : IDisposable
     /// </summary>
     public Application LaunchChrome()
     {
+        if (TryAttachReusedApp(RwAppKind.Chrome, out var reused))
+            return reused;
+
         var chromePath = RwConfiguration.ChromeExecutablePath;
         if (string.IsNullOrWhiteSpace(chromePath))
             throw new InvalidOperationException(
@@ -366,7 +399,7 @@ public sealed class AppManager : IDisposable
                 $"Chrome did not expose a browser window in {RwConfiguration.ChromeLaunchTimeout.TotalSeconds:0}s. " +
                 "Verify Chrome is installed and the agent has an interactive desktop session.");
 
-        return Track(app, closeOnDispose: true);
+        return TrackLaunched(app, RwAppKind.Chrome);
     }
 
     private static Application? TryAttachChromeWithMainWindow(HashSet<int>? existingPids = null)
@@ -428,6 +461,39 @@ public sealed class AppManager : IDisposable
     {
         _tracked.Add((app, closeOnDispose));
         return app;
+    }
+
+    /// <summary>
+    /// Attaches to the instance an earlier test in this run launched. Never closed on dispose —
+    /// the run owns it until <see cref="RwFastSession.CloseAll"/>.
+    /// </summary>
+    private bool TryAttachReusedApp(RwAppKind kind, [NotNullWhen(true)] out Application? app)
+    {
+        app = null;
+
+        if (!_reuseLaunchedApps || !RwFastSession.TryGetLiveProcessId(kind, out var processId))
+            return false;
+
+        try
+        {
+            app = Track(Application.Attach(processId), closeOnDispose: false);
+            return true;
+        }
+        catch
+        {
+            // Process died between the liveness check and the attach; launch a new one instead.
+            return false;
+        }
+    }
+
+    /// <summary>Tracks a freshly launched app, keeping it open for later tests in a fast-mode run.</summary>
+    private Application TrackLaunched(Application app, RwAppKind kind)
+    {
+        if (!_reuseLaunchedApps)
+            return Track(app, closeOnDispose: true);
+
+        RwFastSession.Remember(kind, app.ProcessId);
+        return Track(app, closeOnDispose: false);
     }
 
     public void Dispose()

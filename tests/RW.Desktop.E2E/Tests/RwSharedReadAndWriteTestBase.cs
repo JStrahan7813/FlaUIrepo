@@ -12,10 +12,13 @@ namespace RW.Desktop.E2E.Tests;
 /// Per-test Read&amp;Write lifecycle:
 /// 1) launch RW with the licence and settings already placed in AppData by copy-locale-profile-to-appdata.ps1,
 /// 2) validate toolbar, 3) close app on teardown, 4) attach Allure evidence.
+/// In fast mode (<see cref="RwConfiguration.IsFastRunMode"/>) step 1 happens once for the run and step 3 only closes the
+/// windows the test opened, leaving the toolbar up for the next test.
 /// </summary>
 public abstract class RwSharedReadAndWriteTestBase : RwTestBase
 {
     private Application? _readAndWriteApp;
+    private IntPtr _toolbarWindowHandle;
 
     [SetUp]
     public void SetUpReadAndWritePerTest()
@@ -41,9 +44,13 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
             TestContext.Progress.WriteLine($"[RW_E2E] Profile directory does not exist: {userProfilePath}");
         }
         
-        // Ensure RW is not already running before the test launches it fresh.
-        RwProcessLookup.KillIfRunning(RwConfiguration.ReadAndWriteProcessName);
-        WaitForPostCleanupStability();
+        // Ensure RW is not already running before the test launches it fresh. A fast-mode run
+        // launches RW once and keeps it, so only the test that starts it pays this.
+        if (!Apps.HasLiveApp(RwAppKind.ReadAndWrite))
+        {
+            RwProcessLookup.KillIfRunning(RwConfiguration.ReadAndWriteProcessName);
+            WaitForPostCleanupStability();
+        }
 
         if (string.IsNullOrWhiteSpace(RwConfiguration.ReadAndWriteExecutablePath))
         {
@@ -128,12 +135,69 @@ public abstract class RwSharedReadAndWriteTestBase : RwTestBase
         TestContext.Progress.WriteLine($"[RW_E2E] Dictionary button visible={dictionaryButtonReady}");
 
         AttachWindowScreenshot(window, "Read&Write Toolbar State");
+        _toolbarWindowHandle = TryGetNativeHandle(window);
     }
 
     [TearDown]
     public void TearDownReadAndWritePerTest()
     {
+        // Fast mode leaves RW running, so a dialog this test opened - the Dictionary panel, say -
+        // would still be on screen, and window resolution picks the largest window, not the toolbar.
+        if (RwConfiguration.IsFastRunMode)
+            CloseWindowsOtherThanToolbar();
+
         _readAndWriteApp = null;
+    }
+
+    /// <summary>
+    /// Closes the Read&amp;Write dialogs a test opened. Only windows with real bounds, and never the
+    /// toolbar resolved at setup: a zero-area background window can be the one holding RW open.
+    /// </summary>
+    private void CloseWindowsOtherThanToolbar()
+    {
+        if (_readAndWriteApp is null || _toolbarWindowHandle == IntPtr.Zero)
+            return;
+
+        try
+        {
+            foreach (var window in _readAndWriteApp.GetAllTopLevelWindows(Apps.Automation))
+            {
+                if (TryGetNativeHandle(window) == _toolbarWindowHandle || !HasVisibleBounds(window))
+                    continue;
+
+                TestContext.Progress.WriteLine($"[RW_E2E] Closing leftover Read&Write window '{TryGetName(window)}'.");
+                try { window.Close(); } catch { /* best-effort */ }
+            }
+        }
+        catch (Exception ex)
+        {
+            TestContext.Progress.WriteLine($"[RW_E2E] Could not close extra Read&Write windows: {ex.Message}");
+        }
+    }
+
+    private static IntPtr TryGetNativeHandle(AutomationElement element)
+    {
+        try { return element.FrameworkAutomationElement.NativeWindowHandle; }
+        catch { return IntPtr.Zero; }
+    }
+
+    private static bool HasVisibleBounds(AutomationElement element)
+    {
+        try
+        {
+            var bounds = element.BoundingRectangle;
+            return bounds.Width * bounds.Height > 100;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string TryGetName(AutomationElement element)
+    {
+        try { return element.Name; }
+        catch { return "<unavailable>"; }
     }
 
     /// <summary>Read&amp;Write process launched for the current test.</summary>

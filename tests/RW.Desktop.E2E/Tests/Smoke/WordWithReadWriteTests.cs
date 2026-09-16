@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using NUnit.Framework;
 using RW.Desktop.E2E.Infrastructure;
 using RW.Desktop.E2E.PageObjects.External;
@@ -15,12 +14,7 @@ public sealed class WordWithReadWriteTests : RwSharedReadAndWriteTestBase
     [SetUp]
     public void KillStaleWordProcesses()
     {
-        // A previous test run that aborted may have left WINWORD.EXE running on the CI agent.
-        // A stale Word window can cause RW to attach to the wrong window and fail toolbar detection.
-        foreach (var p in Process.GetProcessesByName("WINWORD"))
-        {
-            try { p.Kill(); } catch { /* best-effort */ }
-        }
+        EnsureNoStaleWord();
     }
 
     [Test]

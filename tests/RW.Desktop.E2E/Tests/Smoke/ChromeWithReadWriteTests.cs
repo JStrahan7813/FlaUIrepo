@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using NUnit.Framework;
 using RW.Desktop.E2E.Infrastructure;
 using RW.Desktop.E2E.PageObjects.External;
@@ -24,19 +23,7 @@ public sealed class ChromeWithReadWriteTests : RwSharedReadAndWriteTestBase
     [SetUp]
     public void KillStaleChromeProcesses()
     {
-        // Graceful close first so the extension can tear down its Native Messaging channel cleanly.
-        foreach (var p in Process.GetProcessesByName("chrome"))
-        {
-            try { p.CloseMainWindow(); } catch { /* best-effort */ }
-        }
-        System.Threading.Thread.Sleep(3000);
-
-        // Force-kill any processes that did not exit gracefully.
-        foreach (var p in Process.GetProcessesByName("chrome"))
-        {
-            try { p.Kill(); } catch { /* best-effort */ }
-        }
-        System.Threading.Thread.Sleep(2000);
+        EnsureNoStaleChrome();
     }
 
     [Test]

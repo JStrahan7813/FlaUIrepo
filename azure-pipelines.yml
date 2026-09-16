@@ -3,9 +3,22 @@
 #
 # Real UI tests on a real desktop: they take the foreground and kill ReadAndWrite, Notepad,
 # chrome and WINWORD by name. Dedicated agent only, session ACTIVE not disconnected.
-# Sequential by design - concurrent UI tests fight over focus. Manual/scheduled only.
-trigger: none
+# Sequential by design - concurrent UI tests fight over focus. Manual, on merge to main, and nightly.
+# batch: the pool is one agent, so merges arriving mid-run collect into one follow-up run.
+trigger:
+  batch: true
+  branches:
+    include:
+    - main
 pr: none
+
+schedules:
+- cron: '0 4 * * *'
+  displayName: 'Nightly UI run (04:00 UTC)'
+  branches:
+    include:
+    - main
+  always: true
 
 parameters:
 # --- What to test against -----------------------------------------------------------------------
@@ -24,7 +37,32 @@ parameters:
   type: string
   default: '533123'
 
-# --- Which tests to run -------------------------------------------------------------------------
+# --- How to run them ----------------------------------------------------------------------------
+# fast   - one run per host app, keeping Read&Write and that app open for the whole group. Cleanup
+#          between groups only. Uses 'testGroups'.
+# normal - one run per scenario with cleanup after each; what classic definition 2074 does. Uses 'tests'.
+- name: runMode
+  displayName: 'Run mode'
+  type: string
+  default: fast
+  values:
+  - fast
+  - normal
+
+# --- Which tests to run in FAST mode --------------------------------------------------------------
+# One entry per host-app group, in run order; each file is one dotnet test process.
+- name: testGroups
+  displayName: 'Fast mode: host-app groups (run in order)'
+  type: object
+  default:
+  - name: 'Toolbar and Notepad'
+    filterFile: './scripts/test-scripts/test-filters/fast-toolbar-test-filters.txt'
+  - name: 'Word'
+    filterFile: './scripts/test-scripts/test-filters/fast-word-test-filters.txt'
+  - name: 'Chrome'
+    filterFile: './scripts/test-scripts/test-filters/fast-chrome-test-filters.txt'
+
+# --- Which tests to run in NORMAL mode ------------------------------------------------------------
 # One entry per scenario, in run order; comment one out to drop it. needsOpenAiKey is true only for
 # scenarios whose AiEyes vision assertion needs gptKey.
 - name: tests
@@ -202,24 +240,45 @@ jobs:
   # ----------------------------------------------------------------------------------------------
   # Test scenarios
   # ----------------------------------------------------------------------------------------------
-  # continueOnError lets the suite finish; Allure carries the real verdicts. Cleanup between
-  # scenarios stops RW, Notepad and Chrome, but not Word - each Word runner handles that itself.
-  - ${{ each test in parameters.tests }}:
-    - task: PowerShell@2
-      displayName: 'Run ${{ test.name }}'
-      inputs:
-        targetType: filePath
-        filePath: ${{ test.script }}
-      continueOnError: true
-      ${{ if eq(test.needsOpenAiKey, true) }}:
+  # continueOnError lets the suite finish; Allure carries the real verdicts. Cleanup stops RW,
+  # Notepad and Chrome, but not Word - the runners and fixtures handle that themselves.
+  # RW_E2E_RUN_MODE=fast is what makes tests within a group share the apps the first test launched.
+  - ${{ if eq(parameters.runMode, 'fast') }}:
+    - ${{ each group in parameters.testGroups }}:
+      - task: PowerShell@2
+        displayName: 'Run ${{ group.name }} tests'
+        inputs:
+          targetType: filePath
+          filePath: './scripts/test-scripts/run-tests-with-cleanup.ps1'
+          arguments: '-TestGroupFiles "${{ group.filterFile }}" -SkipBuild -NoInitialCleanup'
+        continueOnError: true
         env:
           gptKey: $(gptKey)
+          RW_E2E_RUN_MODE: fast
 
-    - task: PowerShell@2
-      displayName: 'Clean between tests (after ${{ test.name }})'
-      inputs:
-        targetType: filePath
-        filePath: './scripts/clean-between-tests.ps1'
+      - task: PowerShell@2
+        displayName: 'Clean between groups (after ${{ group.name }})'
+        inputs:
+          targetType: filePath
+          filePath: './scripts/clean-between-tests.ps1'
+
+  - ${{ if ne(parameters.runMode, 'fast') }}:
+    - ${{ each test in parameters.tests }}:
+      - task: PowerShell@2
+        displayName: 'Run ${{ test.name }}'
+        inputs:
+          targetType: filePath
+          filePath: ${{ test.script }}
+        continueOnError: true
+        ${{ if eq(test.needsOpenAiKey, true) }}:
+          env:
+            gptKey: $(gptKey)
+
+      - task: PowerShell@2
+        displayName: 'Clean between tests (after ${{ test.name }})'
+        inputs:
+          targetType: filePath
+          filePath: './scripts/clean-between-tests.ps1'
 
   # ----------------------------------------------------------------------------------------------
   # Results

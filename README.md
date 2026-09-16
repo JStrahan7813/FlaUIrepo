@@ -120,6 +120,17 @@ Either executable relies on the registry and AppData populated during the first-
 .\scripts\test-scripts\run-word-dictionary-test.ps1
 ```
 
+**Run a host-app group in fast mode:**
+
+Fast mode launches Read&Write and the host app once for the whole group instead of restarting them
+around every test. The pipeline does this by default (`runMode`), one group per host app:
+
+```powershell
+$env:RW_E2E_RUN_MODE = "fast"
+.\scripts\test-scripts\run-tests-with-cleanup.ps1 `
+    -TestGroupFiles scripts/test-scripts/test-filters/fast-word-test-filters.txt
+```
+
 ### Option B dotnet test directly
 
 ```powershell

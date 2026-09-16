@@ -43,6 +43,20 @@ public static class WordComInterop
             throwOnTimeout: false).Success;
     }
 
+    /// <summary>Word's <c>WdSaveOptions.wdDoNotSaveChanges</c>.</summary>
+    private const int WdDoNotSaveChanges = 0;
+
+    /// <summary>
+    /// Discards the open documents and opens one blank document. A fast-mode run shares a single
+    /// Word process, and each test still expects the empty document of a fresh launch.
+    /// </summary>
+    public static bool TryStartBlankDocument() =>
+        TryUse(wordApp =>
+        {
+            wordApp.Documents.Close(WdDoNotSaveChanges);
+            wordApp.Documents.Add();
+        });
+
     [DllImport("ole32.dll")]
     private static extern int CLSIDFromProgID(
         [MarshalAs(UnmanagedType.LPWStr)] string lpszProgID,

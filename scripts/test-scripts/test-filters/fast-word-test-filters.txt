@@ -1,0 +1,9 @@
+# Fast-mode group 2: everything hosted in Microsoft Word. Word is launched once for the group and
+# each test starts on a blank document.
+# One FullyQualifiedName fragment per line; the whole file runs as ONE dotnet test invocation.
+# Lines starting with # are ignored.
+WordWithReadWriteTests.Word_SelectWord_DictionaryToolbar_OpensDictionaryDialog
+WordHighlightTests.Word_SelectText_Highlight_AppearsYellow
+WordPredictionTests.Word_TypePartialWord_ClickPrediction_InsertsCompletedWord
+WordPredictionTests.Word_TypePartialWord_FunctionKeyPrediction_InsertsCompletedWord
+WordSpeechHighlightTests.Word_PlaySpeech_HighlightsSentenceAndTracksSpokenWord

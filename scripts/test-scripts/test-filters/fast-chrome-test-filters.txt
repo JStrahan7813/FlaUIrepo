@@ -1,0 +1,5 @@
+# Fast-mode group 3: everything hosted in Chrome. Chrome is launched once for the group and each
+# test navigates to its own page.
+# One FullyQualifiedName fragment per line; the whole file runs as ONE dotnet test invocation.
+# Lines starting with # are ignored.
+ChromeWithReadWriteTests.Chrome_SelectAllContent_Highlight_AppearsYellow

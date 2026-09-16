@@ -1,3 +1,11 @@
+# Runs filtered test scenarios in sequence, cleaning the desktop between them.
+#
+# -TestFilters / -TestListFile give one dotnet test process per test: full cleanup between every
+# test, which is what the pipeline's "normal" run mode uses.
+# -TestGroupFiles gives one dotnet test process per FILE, so the tests in a file share the
+# Read&Write and host-app instances they launch (set RW_E2E_RUN_MODE=fast for that sharing to
+# happen). That is the pipeline's "fast" run mode; cleanup then happens between groups only.
+
 [CmdletBinding()]
 param(
     [string]$TestProject = "tests/RW.Desktop.E2E/RW.Desktop.E2E.csproj",
@@ -8,6 +16,7 @@ param(
     [string]$ConsoleVerbosity = "detailed",
     [string]$TestListFile,
     [string[]]$TestFilters,
+    [string[]]$TestGroupFiles,
     [string[]]$AdditionalDotnetArgs,
     [bool]$TreatSkippedAsFailure = $true,
     [switch]$SkipBuild,
@@ -135,29 +144,70 @@ if (-not $SkipBuild) {
     }
 }
 
-$allFilters = New-Object System.Collections.Generic.List[string]
+function Read-FilterFile {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path
+    )
+
+    return @(Get-Content -Path $Path |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -and -not $_.StartsWith("#") })
+}
+
+function New-TestRun {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Name,
+        [Parameter(Mandatory = $true)]
+        [string[]]$Filters
+    )
+
+    return [PSCustomObject]@{
+        Name = $Name
+        # vstest ORs the clauses, so a whole group runs in one dotnet test process.
+        Expression = (($Filters | ForEach-Object { "FullyQualifiedName~$_" }) -join "|")
+    }
+}
+
+$runs = New-Object System.Collections.Generic.List[object]
 
 if ($TestFilters) {
     foreach ($filter in $TestFilters) {
         if (-not [string]::IsNullOrWhiteSpace($filter)) {
-            $allFilters.Add($filter.Trim())
+            $runs.Add((New-TestRun -Name $filter.Trim() -Filters @($filter.Trim())))
         }
     }
 }
 
 if ($TestListFile) {
     $resolvedTestListFile = Resolve-RepoPath -PathValue $TestListFile
-    $listFilters = Get-Content -Path $resolvedTestListFile |
-        ForEach-Object { $_.Trim() } |
-        Where-Object { $_ -and -not $_.StartsWith("#") }
-
-    foreach ($filter in $listFilters) {
-        $allFilters.Add($filter)
+    foreach ($filter in @(Read-FilterFile -Path $resolvedTestListFile)) {
+        $runs.Add((New-TestRun -Name $filter -Filters @($filter)))
     }
 }
 
-if ($allFilters.Count -eq 0) {
-    throw "No tests provided. Use -TestFilters or -TestListFile."
+if ($TestGroupFiles) {
+    foreach ($groupFile in $TestGroupFiles) {
+        if ([string]::IsNullOrWhiteSpace($groupFile)) {
+            continue
+        }
+
+        $resolvedGroupFile = Resolve-RepoPath -PathValue $groupFile
+        # @() because a return unrolls: a one-line file would come back as a bare string, and
+        # .Count on a string throws under StrictMode in Windows PowerShell 5.1.
+        $groupFilters = @(Read-FilterFile -Path $resolvedGroupFile)
+        if ($groupFilters.Count -eq 0) {
+            throw "Test group file contains no test filters: $resolvedGroupFile"
+        }
+
+        $groupName = [System.IO.Path]::GetFileNameWithoutExtension($resolvedGroupFile)
+        $runs.Add((New-TestRun -Name $groupName -Filters $groupFilters))
+    }
+}
+
+if ($runs.Count -eq 0) {
+    throw "No tests provided. Use -TestFilters, -TestListFile or -TestGroupFiles."
 }
 
 if (-not $NoInitialCleanup) {
@@ -169,17 +219,17 @@ if (-not $NoInitialCleanup) {
 }
 
 $results = @()
-$total = $allFilters.Count
+$total = $runs.Count
 
 for ($i = 0; $i -lt $total; $i++) {
-    $filter = $allFilters[$i]
+    $run = $runs[$i]
     $testNumber = $i + 1
     $testStartTime = Get-Date
 
     Write-Host ""
     Write-Host "============================================" -ForegroundColor Cyan
-    Write-Host "Test $testNumber/$total - $(Get-Date -Format 'HH:mm:ss')" -ForegroundColor Cyan
-    Write-Host "Filter: $filter" -ForegroundColor Cyan
+    Write-Host "Run $testNumber/$total - $($run.Name) - $(Get-Date -Format 'HH:mm:ss')" -ForegroundColor Cyan
+    Write-Host "Filter: $($run.Expression)" -ForegroundColor Cyan
     Write-Host "============================================" -ForegroundColor Cyan
 
     $dotnetArgs = @(
@@ -188,7 +238,7 @@ for ($i = 0; $i -lt $total; $i++) {
         "--no-build",
         "-c", $Configuration,
         "--settings", $resolvedRunSettings,
-        "--filter", "FullyQualifiedName~$filter",
+        "--filter", $run.Expression,
         "--logger", "console;verbosity=$ConsoleVerbosity",
         "--logger", "trx"
     )
@@ -222,7 +272,7 @@ for ($i = 0; $i -lt $total; $i++) {
     $statusColor = if ($passed) { "Green" } else { "Red" }
     $statusText = if ($passed) { "PASSED" } else { "FAILED" }
     
-    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Test $testNumber $statusText (exit code: $exitCode, duration: $($duration.TotalSeconds)s)" -ForegroundColor $statusColor
+    Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Run $testNumber $statusText (exit code: $exitCode, duration: $($duration.TotalSeconds)s)" -ForegroundColor $statusColor
     
     if ($hasSkippedTests) {
         Write-Host "[$(Get-Date -Format 'HH:mm:ss')] WARNING: Test has skipped tests" -ForegroundColor Yellow
@@ -230,7 +280,7 @@ for ($i = 0; $i -lt $total; $i++) {
 
     $results += [PSCustomObject]@{
         Index = $testNumber
-        Filter = $filter
+        Name = $run.Name
         ExitCode = $exitCode
         SkippedDetected = $hasSkippedTests
         Passed = $passed
@@ -238,12 +288,12 @@ for ($i = 0; $i -lt $total; $i++) {
     }
 
     $failed = -not $passed
-    $hasNextTest = $testNumber -lt $total
+    $hasNextRun = $testNumber -lt $total
 
-    if ($hasNextTest) {
-        Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Running cleanup before next test..." -ForegroundColor Yellow
-        Invoke-ExternalPsScript -ScriptPath $resolvedCleanupScript -DisplayName "between-test cleanup"
-        Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Cleanup complete, ready for next test" -ForegroundColor Green
+    if ($hasNextRun) {
+        Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Running cleanup before next run..." -ForegroundColor Yellow
+        Invoke-ExternalPsScript -ScriptPath $resolvedCleanupScript -DisplayName "between-run cleanup"
+        Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Cleanup complete, ready for next run" -ForegroundColor Green
     }
 
     if ($failed -and $StopOnFirstFailure) {
@@ -254,14 +304,14 @@ for ($i = 0; $i -lt $total; $i++) {
 
 Write-Host ""
 Write-Host "============= Test Sequence Summary =============" -ForegroundColor Cyan
-$results | Format-Table Index, Passed, ExitCode, SkippedDetected, Duration, Filter -AutoSize
+$results | Format-Table Index, Name, Passed, ExitCode, SkippedDetected, Duration -AutoSize
 
 $failedCount = @($results | Where-Object { -not $_.Passed }).Count
 $passedCount = @($results | Where-Object { $_.Passed }).Count
 $totalDuration = ($results | Measure-Object Duration -Sum).Sum
 
 Write-Host ""
-Write-Host "Total tests: $total" -ForegroundColor Cyan
+Write-Host "Total runs: $total" -ForegroundColor Cyan
 Write-Host "Passed: $passedCount" -ForegroundColor Green
 Write-Host "Failed: $failedCount" -ForegroundColor $(if ($failedCount -gt 0) { "Red" } else { "Green" })
 Write-Host "Total duration: $([Math]::Round($totalDuration, 2))s" -ForegroundColor Cyan
@@ -272,15 +322,15 @@ if ($null -ne $originalNativeErrorPreference) {
 }
 
 if ($failedCount -gt 0 -and -not $ContinueOnError) {
-    Write-Error "$failedCount test(s) failed. Use -ContinueOnError to ignore test failures."
+    Write-Error "$failedCount run(s) failed. Use -ContinueOnError to ignore test failures."
     exit 1
 }
 
 if ($ContinueOnError -and $failedCount -gt 0) {
     Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Test(s) failed but -ContinueOnError flag is set, continuing..." -ForegroundColor Yellow
     if ($env:TF_BUILD -eq "True") {
-        Write-Host "##vso[task.logissue type=warning]$failedCount test filter(s) failed in run-tests-with-cleanup.ps1"
-        Write-Host "##vso[task.complete result=SucceededWithIssues;]$failedCount test filter(s) failed"
+        Write-Host "##vso[task.logissue type=warning]$failedCount run(s) failed in run-tests-with-cleanup.ps1"
+        Write-Host "##vso[task.complete result=SucceededWithIssues;]$failedCount run(s) failed"
     }
 }
 

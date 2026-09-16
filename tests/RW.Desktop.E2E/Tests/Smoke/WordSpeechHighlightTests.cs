@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using NUnit.Framework;
 using RW.Desktop.E2E.Infrastructure;
 using RW.Desktop.E2E.PageObjects.External;
@@ -67,10 +66,7 @@ public sealed class WordSpeechHighlightTests : RwSharedReadAndWriteTestBase
     public void KillStaleWordProcesses()
     {
         // Word COM binds to the registered active instance, so a stale WINWORD would answer instead.
-        foreach (var p in Process.GetProcessesByName("WINWORD"))
-        {
-            try { p.Kill(); } catch { /* best-effort */ }
-        }
+        EnsureNoStaleWord();
     }
 
     [TearDown]

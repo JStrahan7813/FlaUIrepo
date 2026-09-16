@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using NUnit.Framework;
 using RW.Desktop.E2E.Infrastructure;
 using RW.Desktop.E2E.PageObjects.External;
@@ -16,10 +15,7 @@ public sealed class WordHighlightTests : RwSharedReadAndWriteTestBase
     [SetUp]
     public void KillStaleWordProcesses()
     {
-        foreach (var p in Process.GetProcessesByName("WINWORD"))
-        {
-            try { p.Kill(); } catch { /* best-effort */ }
-        }
+        EnsureNoStaleWord();
     }
 
     [Test]
