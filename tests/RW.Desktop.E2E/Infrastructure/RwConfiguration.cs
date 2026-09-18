@@ -120,6 +120,23 @@ public static class RwConfiguration
             : DefaultSpeechTimeoutSeconds);
 
     /// <summary>
+    /// Budget for Screenshot Reader to recognise the captured image and open its result window.
+    /// Override via <c>RW_E2E_SCREENSHOT_OCR_TIMEOUT_SEC</c>.
+    /// </summary>
+    /// <remarks>
+    /// Generous because it covers the whole path: the ABBYY engine starting up on the run's first
+    /// capture, recognition on Read&amp;Write's UI thread, and then speech — the result window is
+    /// created by the first speech highlight event, so a machine with no voice or no audio endpoint
+    /// never opens it at all.
+    /// </remarks>
+    public const int DefaultScreenshotOcrTimeoutSeconds = 90;
+
+    public static TimeSpan ScreenshotOcrTimeout => TimeSpan.FromSeconds(
+        int.TryParse(Environment.GetEnvironmentVariable("RW_E2E_SCREENSHOT_OCR_TIMEOUT_SEC"), out var s) && s > 0
+            ? s
+            : DefaultScreenshotOcrTimeoutSeconds);
+
+    /// <summary>
     /// Continuous clean period required after cleanup before launching Read&amp;Write.
     /// Override via <c>RW_E2E_POST_CLEANUP_SETTLE_SEC</c>.
     /// </summary>

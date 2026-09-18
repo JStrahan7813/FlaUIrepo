@@ -88,6 +88,10 @@ parameters:
   - name: 'Word Speech Highlight Test'
     script: './scripts/test-scripts/run-word-speech-highlight-test.ps1'
     needsOpenAiKey: true
+  # Drives the mouse and plays audible speech; same voice and audio device requirement.
+  - name: 'Word Screenshot Reader Test'
+    script: './scripts/test-scripts/run-word-screenshot-reader-test.ps1'
+    needsOpenAiKey: true
 
 # --- Agent maintenance steps, off for a normal run ----------------------------------------------
 # Queue-time checkboxes for provisioning or repairing an agent.
@@ -195,6 +199,31 @@ jobs:
       arguments: >
         -ZipFile "$(Build.SourcesDirectory)\RWBuildOutput.zip"
         -Destination "$(Build.SourcesDirectory)\installers\RWBuildOutput"
+
+  # Read&Write reads its locale from the FIRST folder under Locale\, with a hard-coded branch for
+  # AR and CA (Licence.cs). The raw drop ships every locale, so directories[0] is AR and it starts
+  # up Arabic - which makes Screenshot Reader ask ABBYY for the Arabic language, which the licence
+  # refuses, killing the feature silently. An MSI install lays down one locale and never hits this.
+  # These two steps are scriptOrder.md steps 2-3; explicit paths because the scripts resolve the
+  # repo root one level too shallow.
+  - task: PowerShell@2
+    displayName: 'Snapshot Locale folders to Locale-temp'
+    inputs:
+      targetType: filePath
+      filePath: './scripts/prepRWBuildOutput/copy-locale-temp.ps1'
+      arguments: >
+        -RWBuildOutputRoot "$(Build.SourcesDirectory)\installers\RWBuildOutput"
+        -Destination "$(Build.SourcesDirectory)\Locale-temp"
+
+  - task: PowerShell@2
+    displayName: 'Leave only the UK locale in the RW build output'
+    inputs:
+      targetType: filePath
+      filePath: './scripts/prepRWBuildOutput/set-locale-folder.ps1'
+      arguments: >
+        -LocaleName UK
+        -RWBuildOutputRoot "$(Build.SourcesDirectory)\installers\RWBuildOutput"
+        -LocaleTempRoot "$(Build.SourcesDirectory)\Locale-temp"
 
   # ----------------------------------------------------------------------------------------------
   # Build the test project

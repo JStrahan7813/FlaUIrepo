@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Drawing.Imaging;
 using System.Net.Http.Headers;
 using System.Text;
@@ -42,6 +43,79 @@ public static class AiEyes
         }
 
         using var bitmap = element.Capture();
+        return SaveScreenshot(bitmap, imageFileName);
+    }
+
+    /// <summary>
+    /// Captures a screen rectangle and returns the full output path.
+    /// </summary>
+    /// <remarks>
+    /// Unlike <see cref="CaptureOnly"/> this focuses nothing and needs no element, which suits the two
+    /// cases it exists for: a frame taken mid-gesture, where a focus change would dismiss the very
+    /// thing being photographed, and a window identified only by its native handle.
+    /// </remarks>
+    public static string CaptureRegionOnly(Rectangle region, string imageFileName)
+    {
+        if (string.IsNullOrWhiteSpace(imageFileName))
+            throw new ArgumentException("Image file name is required.", nameof(imageFileName));
+
+        using var image = FlaUI.Core.Capturing.Capture.Rectangle(ToPhysicalPixels(region));
+        return SaveScreenshot(image.Bitmap, imageFileName);
+    }
+
+    /// <summary>
+    /// Converts a rectangle from the coordinates this process reads to the framebuffer pixels a
+    /// screen capture copies. Identical at 100%; above it a DPI-unaware process is handed scaled
+    /// coordinates while the capture reads raw pixels, so the picture comes from somewhere else.
+    /// </summary>
+    private static Rectangle ToPhysicalPixels(Rectangle region)
+    {
+        var dc = NativeMethods.GetDC(IntPtr.Zero);
+        if (dc == IntPtr.Zero)
+            return region;
+
+        int logical, physical;
+        try
+        {
+            logical = NativeMethods.GetDeviceCaps(dc, NativeMethods.HORZRES);
+            physical = NativeMethods.GetDeviceCaps(dc, NativeMethods.DESKTOPHORZRES);
+        }
+        finally
+        {
+            NativeMethods.ReleaseDC(IntPtr.Zero, dc);
+        }
+
+        if (logical <= 0 || physical <= 0 || physical == logical)
+            return region;
+
+        var scale = (double)physical / logical;
+        return new Rectangle(
+            (int)Math.Round(region.X * scale),
+            (int)Math.Round(region.Y * scale),
+            (int)Math.Round(region.Width * scale),
+            (int)Math.Round(region.Height * scale));
+    }
+
+    private static class NativeMethods
+    {
+        /// <summary>Desktop width as this process sees it, scaled by DPI virtualisation.</summary>
+        internal const int HORZRES = 8;
+
+        /// <summary>Desktop width in real framebuffer pixels, whatever this process's DPI awareness.</summary>
+        internal const int DESKTOPHORZRES = 118;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        internal static extern IntPtr GetDC(IntPtr hWnd);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        internal static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+        internal static extern int GetDeviceCaps(IntPtr hdc, int index);
+    }
+
+    private static string SaveScreenshot(Bitmap bitmap, string imageFileName)
+    {
         var outputDir = ResolveScreenshotOutputDirectory();
         Directory.CreateDirectory(outputDir);
         var outPath = Path.Combine(outputDir, imageFileName);

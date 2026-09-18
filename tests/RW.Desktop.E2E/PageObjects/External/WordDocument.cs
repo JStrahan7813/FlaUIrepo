@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Runtime.InteropServices;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
@@ -359,6 +360,62 @@ public sealed class WordDocument : RwPageBase
             t,
             RwConfiguration.ShortUiPoll).Result;
     }
+
+    /// <summary>
+    /// Screen rectangle covering <paramref name="text"/> where it is laid out in the document, or
+    /// <c>null</c> when Word's TextPattern cannot find it. Returns the union of the range's
+    /// rectangles, so text wrapped over several lines comes back as one block.
+    /// </summary>
+    /// <remarks>
+    /// Screenshot Reader works in screen pixels, not in document positions: its capture rectangle
+    /// has to be dragged around the words as they are drawn. Word COM can answer the same question
+    /// through <c>Window.GetPoint</c>, but that needs four out parameters through a late-bound call,
+    /// and the TextPattern this method uses is the same one <see cref="GetDocumentText"/> relies on.
+    /// </remarks>
+    public Rectangle? TryGetTextScreenRegion(string text, TimeSpan? timeout = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(text);
+
+        // One deadline across both waits: finding the pane and then finding the text laid out in it
+        // are two polls, and giving each the caller's timeout would take twice as long as asked.
+        var deadline = DateTime.UtcNow + (timeout ?? RwConfiguration.DefaultUiTimeout);
+
+        var pane = TryFindDocumentPane(deadline - DateTime.UtcNow);
+        if (pane?.Patterns.Text.IsSupported != true)
+            return null;
+
+        var pattern = pane.Patterns.Text.Pattern;
+
+        // Polled: Word reports an empty range for text it has not laid out yet, which is the state
+        // straight after a paste.
+        return Retry.WhileNull<Rectangle?>(
+            () =>
+            {
+                try
+                {
+                    var range = pattern.DocumentRange.FindText(text, false, true);
+                    var rectangles = range?.GetBoundingRectangles();
+                    if (rectangles is not { Length: > 0 })
+                        return null;
+
+                    var union = rectangles[0];
+                    foreach (var rectangle in rectangles.Skip(1))
+                        union = Rectangle.Union(union, rectangle);
+
+                    return union.Width > 0 && union.Height > 0 ? union : null;
+                }
+                catch
+                {
+                    return null;
+                }
+            },
+            Later(deadline - DateTime.UtcNow, RwConfiguration.ShortUiPoll),
+            RwConfiguration.ShortUiPoll).Result;
+    }
+
+    /// <summary>Whatever is left of a deadline, but never less than one poll interval.</summary>
+    private static TimeSpan Later(TimeSpan remaining, TimeSpan minimum) =>
+        remaining > minimum ? remaining : minimum;
 
     /// <summary>
     /// Returns <c>true</c> if a document pane is found within the timeout,

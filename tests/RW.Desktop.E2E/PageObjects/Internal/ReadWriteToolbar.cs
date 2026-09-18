@@ -188,6 +188,30 @@ public sealed class ReadWriteToolbar : RwPageBase
     }
 
     /// <summary>
+    /// Starts Screenshot Reader, which freezes the screen behind a full-screen selection overlay
+    /// (<see cref="ReadWriteScreenshotReader"/>) for the user to drag a capture rectangle on.
+    /// </summary>
+    /// <remarks>
+    /// Returns as soon as the overlay is on its way up: the overlay is modal on Read&amp;Write's own
+    /// UI thread, but the UIA invoke is queued to that thread rather than executed on the caller's.
+    /// No <c>Focus()</c> call — Screenshot Reader photographs the screen as it already is, so the
+    /// target application does not need the foreground and stealing it would only repaint windows
+    /// into the image the marquee is drawn over.
+    /// </remarks>
+    public void ClickScreenshotReader(TimeSpan? timeout = null)
+    {
+        var el = TryGetFeatureElement(AutomationIds.ScreenshotReaderButton, Names.ScreenshotReaderButton, timeout)
+                 ?? throw new InvalidOperationException(
+                     $"Screenshot Reader button not found (Button named \"{Names.ScreenshotReaderButton}\", "
+                     + $"AutomationId \"{AutomationIds.ScreenshotReaderButton}\"). "
+                     + $"Visible toolbar buttons: {GetButtonNamesSnapshot()}. "
+                     + "Check AppBar/FeatureItem[@FeatureName='Screenshot Reader']/@FeatureStatus in the "
+                     + "staged settings profile.");
+
+        InvokeOrClick(el, Names.ScreenshotReaderButton);
+    }
+
+    /// <summary>
     /// Wait until the window is available and has a non-trivial size (layout / toolbar chrome starting).
     /// </summary>
     public bool WaitUntilVisible(TimeSpan? timeout = null)
@@ -249,6 +273,8 @@ public sealed class ReadWriteToolbar : RwPageBase
         public const string PauseButton = "PauseButton";
         public const string StopButton = "StopButton";
         public const string PredictionButton = "PredictionButton";
+        /// <summary>Read&amp;Write builds this one from the icon name <c>ScreenshotReader_</c>, trailing underscore included.</summary>
+        public const string ScreenshotReaderButton = "ScreenshotReader_Button";
     }
 
     private static class Names
@@ -261,6 +287,7 @@ public sealed class ReadWriteToolbar : RwPageBase
         public const string HighlightButton = "Highlight Yellow";
         /// <summary>Caption comes from the same localised resource as the Prediction window title.</summary>
         public const string PredictionButton = "Prediction";
+        public const string ScreenshotReaderButton = "Screenshot Reader";
         public const string PlayButton = "Play";
         public const string PauseButton = "Pause";
         public const string StopButton = "Stop";

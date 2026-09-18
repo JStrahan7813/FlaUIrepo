@@ -65,6 +65,15 @@ public class Display {
     }
     [DllImport("user32.dll")] public static extern bool EnumDisplaySettings(string d, int n, ref DEVMODE dm);
     [DllImport("user32.dll")] public static extern int ChangeDisplaySettings(ref DEVMODE dm, int flags);
+
+    // Called from C# so the device name is a real null: PowerShell binds $null to a [string]
+    // parameter as "", which EnumDisplaySettings rejects.
+    public static int GetLogPixels() {
+        DEVMODE dm = new DEVMODE();
+        dm.dmSize = (short)Marshal.SizeOf(dm);
+        if (!EnumDisplaySettings(null, -1, ref dm)) { return -1; }
+        return dm.dmLogPixels;
+    }
 }
 "@
 
@@ -82,4 +91,33 @@ if ($result -eq 0) {
     Write-Warning "ChangeDisplaySettings returned $result - resolution may not have changed."
 }
 
-exit 0
+# ── 3. Require 100% scaling ──────────────────────────────────────────────────
+# Above 100% the tests silently misbehave: screen captures fill only part of the bitmap and clicks
+# land at the wrong coordinates, which reads as a Read&Write bug rather than an agent one. Windows
+# only applies a DPI change at logon, so this can set it but cannot make it take effect - hence
+# fail rather than run a job whose results would be untrustworthy. Runs as the agent user, so
+# HKCU is the right hive.
+$logPixels = [Display]::GetLogPixels()
+Write-Host "Display DPI (dmLogPixels): $logPixels"
+
+if ($logPixels -eq 96) {
+    Write-Host "Display scaling is 100% - correct for UI tests."
+    exit 0
+}
+
+if ($logPixels -le 0) {
+    # Real display hardware often leaves dmLogPixels unset; only the virtual adapter reports it.
+    Write-Warning "The display mode does not report a DPI; leaving scaling alone."
+    exit 0
+}
+
+$scale = [int][math]::Round($logPixels / 96 * 100)
+Set-ItemProperty -LiteralPath "HKCU:\Control Panel\Desktop" -Name "Win8DpiScaling" -Value 1 -Type DWord
+Set-ItemProperty -LiteralPath "HKCU:\Control Panel\Desktop" -Name "LogPixels" -Value 96 -Type DWord
+
+Write-Error @"
+Display scaling is ${scale}% (dmLogPixels=$logPixels); UI tests need 100%.
+The registry has been set to 100% for '$env:USERNAME', but Windows only applies DPI changes at
+logon. REBOOT the agent - auto-logon restores the console session at 100% - then re-run.
+"@
+exit 1
