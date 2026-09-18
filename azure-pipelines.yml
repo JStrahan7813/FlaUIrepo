@@ -72,6 +72,9 @@ parameters:
   - name: 'Chrome highlight Test'
     script: './scripts/test-scripts/run-chrome-highlight-all-test.ps1'
     needsOpenAiKey: true
+  - name: 'Chrome Prediction Test'
+    script: './scripts/test-scripts/run-chrome-prediction-test.ps1'
+    needsOpenAiKey: false
   - name: 'Word Dictionary Test'
     script: './scripts/test-scripts/run-word-dictionary-test.ps1'
     needsOpenAiKey: false

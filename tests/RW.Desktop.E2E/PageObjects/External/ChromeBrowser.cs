@@ -21,6 +21,11 @@ public sealed class ChromeBrowser : RwPageBase
     }
 
     /// <summary>
+    /// The Chrome browser window. Exposed for page object construction.
+    /// </summary>
+    public Window BrowserWindow => Window;
+
+    /// <summary>
     /// Finds Chrome's address bar (omnibox) in the browser chrome.
     /// </summary>
     public AutomationElement? TryFindAddressBar(TimeSpan? timeout = null)
@@ -106,6 +111,26 @@ public sealed class ChromeBrowser : RwPageBase
     {
         Focus();
         Keyboard.TypeSimultaneously(VirtualKeyShort.LCONTROL, VirtualKeyShort.KEY_A);
+    }
+
+    /// <summary>
+    /// Opens a new Chrome tab (Ctrl+T). The new tab becomes the active tab.
+    /// </summary>
+    public void OpenNewTab()
+    {
+        Focus();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.LCONTROL, VirtualKeyShort.KEY_T);
+        System.Threading.Thread.Sleep(500);
+    }
+
+    /// <summary>
+    /// Closes the active Chrome tab (Ctrl+W).
+    /// </summary>
+    public void CloseTab()
+    {
+        Focus();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.LCONTROL, VirtualKeyShort.KEY_W);
+        System.Threading.Thread.Sleep(500);
     }
 
     /// <summary>

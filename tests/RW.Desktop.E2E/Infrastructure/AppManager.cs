@@ -451,6 +451,32 @@ public sealed class AppManager : IDisposable
         return Track(app, closeOnDispose: false);
     }
 
+    /// <summary>
+    /// Launches Chrome and attaches to its main window, or attaches to an already-running
+    /// Chrome process if one exists. Used by fixture-level setup so the browser survives
+    /// across tests in the same fixture.
+    /// </summary>
+    public Application LaunchOrAttachChrome()
+    {
+        var existing = Process.GetProcessesByName("chrome")
+            .FirstOrDefault(p => p.MainWindowHandle != IntPtr.Zero && !p.HasExited);
+
+        if (existing is not null)
+        {
+            try
+            {
+                var app = Application.Attach(existing.Id);
+                return Track(app, closeOnDispose: true);
+            }
+            catch
+            {
+                // Fall through to launch.
+            }
+        }
+
+        return LaunchChrome();
+    }
+
     public Application AttachEdge()
     {
         var app = Application.Attach("msedge.exe");

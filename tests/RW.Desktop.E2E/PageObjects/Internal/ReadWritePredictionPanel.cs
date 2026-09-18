@@ -114,8 +114,10 @@ public sealed class ReadWritePredictionPanel : RwPageBase
                 continue;
             }
 
-            if (string.IsNullOrEmpty(word))
+            if (string.IsNullOrEmpty(word) || word == "PredictionPresentation.PredictionWord")
+            {
                 continue;
+            }
 
             suggestions.Add(new PredictionSuggestion(ReadPosition(item, i), word, item));
         }
