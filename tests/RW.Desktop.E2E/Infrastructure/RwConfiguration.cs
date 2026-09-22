@@ -359,6 +359,21 @@ public static class RwConfiguration
     }
 
     /// <summary>
+    /// Chrome profile directory the tests launch into. A machine with more than one profile opens
+    /// the profile picker instead of a browser window, and the tests then attach to the picker.
+    /// Override via <c>RW_E2E_CHROME_PROFILE_DIR</c> when the RW extension lives elsewhere than
+    /// <c>Default</c>.
+    /// </summary>
+    public static string ChromeProfileDirectory
+    {
+        get
+        {
+            var env = Environment.GetEnvironmentVariable("RW_E2E_CHROME_PROFILE_DIR");
+            return string.IsNullOrWhiteSpace(env) ? "Default" : env.Trim();
+        }
+    }
+
+    /// <summary>
     /// Default timeout for Chrome launch/attach.
     /// Override via <c>RW_E2E_CHROME_LAUNCH_TIMEOUT_SEC</c>.
     /// </summary>

@@ -75,6 +75,9 @@ parameters:
   - name: 'Chrome Prediction Test'
     script: './scripts/test-scripts/run-chrome-prediction-test.ps1'
     needsOpenAiKey: false
+  - name: 'Chrome Dictionary Test'
+    script: './scripts/test-scripts/run-chrome-dictionary-test.ps1'
+    needsOpenAiKey: true
   - name: 'Word Dictionary Test'
     script: './scripts/test-scripts/run-word-dictionary-test.ps1'
     needsOpenAiKey: false

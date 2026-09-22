@@ -155,6 +155,63 @@ public sealed class ChromeBrowser : RwPageBase
     }
 
     /// <summary>
+    /// Selects a single word by double-clicking the centre of <paramref name="element"/>.
+    /// More reliable than a drag for one short word, where a couple of pixels either side of the
+    /// bounding rectangle decide whether the first or last character is included.
+    /// </summary>
+    public void DoubleClickToSelectWord(AutomationElement element)
+    {
+        Focus();
+
+        var r = element.BoundingRectangle;
+        Mouse.DoubleClick(new System.Drawing.Point(r.X + r.Width / 2, r.Y + r.Height / 2));
+        System.Threading.Thread.Sleep(300);
+    }
+
+    /// <summary>
+    /// Reads the text currently selected in the web page through the document's UIA
+    /// <c>TextPattern</c>. Returns <c>null</c> when Chrome exposes no document, no text pattern, or
+    /// no selection — the pattern is not guaranteed, so callers must treat a null as "unknown",
+    /// not as "nothing is selected".
+    /// </summary>
+    public string? TryGetSelectedText()
+    {
+        var doc = UiRetry.FindFirstDescendant(
+            Window,
+            cf => cf.ByControlType(ControlType.Document),
+            TimeSpan.FromSeconds(5));
+
+        if (doc is null)
+            return null;
+
+        try
+        {
+            var ranges = doc.Patterns.Text.PatternOrDefault?.GetSelection();
+            if (ranges is null || ranges.Length == 0)
+                return null;
+
+            var text = ranges[0].GetText(-1);
+            return string.IsNullOrWhiteSpace(text) ? null : text;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Polls <see cref="TryGetSelectedText"/> until the page selection equals
+    /// <paramref name="expected"/>, ignoring case and surrounding whitespace.
+    /// </summary>
+    public bool WaitUntilSelectionEquals(string expected, TimeSpan? timeout = null)
+    {
+        return Retry.WhileFalse(
+            () => string.Equals(TryGetSelectedText()?.Trim(), expected, StringComparison.OrdinalIgnoreCase),
+            timeout ?? RwConfiguration.DefaultUiTimeout,
+            RwConfiguration.ShortUiPoll).Result;
+    }
+
+    /// <summary>
     /// Selects the text of <paramref name="element"/> by pressing and dragging the mouse across its bounding rectangle.
     /// </summary>
     public void ClickAndSelectLine(AutomationElement element)

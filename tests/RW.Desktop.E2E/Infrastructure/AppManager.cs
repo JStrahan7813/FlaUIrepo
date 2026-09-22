@@ -383,8 +383,11 @@ public sealed class AppManager : IDisposable
         Process.Start(new ProcessStartInfo
         {
             FileName = chromePath,
-            // Ensures the renderer exposes a full UIA accessibility tree for web content.
-            Arguments = "--force-renderer-accessibility",
+            // --force-renderer-accessibility: the renderer exposes a full UIA tree for web content.
+            // --profile-directory: a machine with several profiles otherwise opens the profile
+            // picker, and the tests attach to that instead of a browser window.
+            Arguments = "--force-renderer-accessibility "
+                        + $"--profile-directory=\"{RwConfiguration.ChromeProfileDirectory}\"",
             UseShellExecute = true,
         });
 

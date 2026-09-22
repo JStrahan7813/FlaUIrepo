@@ -3,5 +3,6 @@
 # One FullyQualifiedName fragment per line; the whole file runs as ONE dotnet test invocation.
 # Lines starting with # are ignored.
 ChromeWithReadWriteTests.Chrome_SelectAllContent_Highlight_AppearsYellow
+ChromeDictionaryTests.Chrome_SelectWord_DictionaryToolbar_OpensDictionaryDialog
 ChromePredictionTests.Chrome_TypePartialWord_ClickPrediction_InsertsCompletedWord
 ChromePredictionTests.Chrome_TypePartialWord_FunctionKeyPrediction_InsertsCompletedWord
