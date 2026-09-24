@@ -211,6 +211,32 @@ public sealed class ReadWriteToolbar : RwPageBase
         InvokeOrClick(el, Names.ScreenshotReaderButton);
     }
 
+    /// <summary>Check It tool on the toolbar (accessible name <c>Check It</c>).</summary>
+    public Button? TryGetCheckItButton(TimeSpan? timeout = null) =>
+        TryGetFeatureElement(AutomationIds.CheckItButton, Names.CheckItButton, timeout)?.AsButton();
+
+    /// <summary>
+    /// Clicks Check It, which spell- and grammar-checks the current selection (or the whole
+    /// document if nothing is selected) and opens the Check It window with any issues it finds.
+    /// </summary>
+    /// <remarks>
+    /// No <c>Focus()</c> call, like <see cref="ClickHighlight"/>: focusing the toolbar would steal
+    /// the foreground from the target application and can drop the selection Check It is meant to
+    /// read. Invoking via the UIA pattern works without the toolbar taking focus.
+    /// </remarks>
+    public void ClickCheckIt(TimeSpan? timeout = null)
+    {
+        var el = TryGetFeatureElement(AutomationIds.CheckItButton, Names.CheckItButton, timeout)
+                 ?? throw new InvalidOperationException(
+                     $"Check It button not found (Button named \"{Names.CheckItButton}\", "
+                     + $"AutomationId \"{AutomationIds.CheckItButton}\"). "
+                     + $"Visible toolbar buttons: {GetButtonNamesSnapshot()}. "
+                     + "Check AppBar/FeatureItem[@FeatureName='Check It']/@FeatureStatus in the "
+                     + "staged settings profile.");
+
+        InvokeOrClick(el, Names.CheckItButton);
+    }
+
     /// <summary>
     /// Wait until the window is available and has a non-trivial size (layout / toolbar chrome starting).
     /// </summary>
@@ -275,6 +301,8 @@ public sealed class ReadWriteToolbar : RwPageBase
         public const string PredictionButton = "PredictionButton";
         /// <summary>Read&amp;Write builds this one from the icon name <c>ScreenshotReader_</c>, trailing underscore included.</summary>
         public const string ScreenshotReaderButton = "ScreenshotReader_Button";
+        /// <summary>Built from the icon name <c>CheckIt</c> (see <c>FeatureIconName="CheckIt"</c> in the staged settings profile).</summary>
+        public const string CheckItButton = "CheckItButton";
     }
 
     private static class Names
@@ -288,6 +316,8 @@ public sealed class ReadWriteToolbar : RwPageBase
         /// <summary>Caption comes from the same localised resource as the Prediction window title.</summary>
         public const string PredictionButton = "Prediction";
         public const string ScreenshotReaderButton = "Screenshot Reader";
+        /// <summary>Caption for the <c>FeatureName="Check It"</c> toolbar button.</summary>
+        public const string CheckItButton = "Check It";
         public const string PlayButton = "Play";
         public const string PauseButton = "Pause";
         public const string StopButton = "Stop";

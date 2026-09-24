@@ -386,8 +386,13 @@ public sealed class AppManager : IDisposable
             // --force-renderer-accessibility: the renderer exposes a full UIA tree for web content.
             // --profile-directory: a machine with several profiles otherwise opens the profile
             // picker, and the tests attach to that instead of a browser window.
+            // The rest suppress interstitials (first-run setup, "Sign in to Chrome", default
+            // browser nag, crash-restore bubble) that otherwise steal focus from the omnibox
+            // after the previous Chrome instance was force-killed between test runs.
             Arguments = "--force-renderer-accessibility "
-                        + $"--profile-directory=\"{RwConfiguration.ChromeProfileDirectory}\"",
+                        + $"--profile-directory=\"{RwConfiguration.ChromeProfileDirectory}\" "
+                        + "--no-first-run --no-default-browser-check "
+                        + "--disable-session-crashed-bubble --disable-sync",
             UseShellExecute = true,
         });
 

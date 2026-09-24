@@ -133,6 +133,24 @@ public sealed class LocalhostTestPageServer : IDisposable
         """;
 
     /// <summary>
+    /// A heading and a single <c>&lt;textarea id="checkit-input"&gt;</c> that the test types
+    /// misspelled text into, selects, and runs Check It against.
+    /// </summary>
+    public const string CheckItPage = """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="utf-8" />
+            <title>Read&amp;Write Check It Test Page</title>
+        </head>
+        <body>
+            <h1>Read&amp;Write Check It Test</h1>
+            <textarea id="checkit-input" aria-label="Check It input" style="width: 500px; height: 200px;"></textarea>
+        </body>
+        </html>
+        """;
+
+    /// <summary>
     /// Finds a free TCP port on 127.0.0.1 by binding and immediately releasing a
     /// <see cref="TcpListener"/>.
     /// </summary>
