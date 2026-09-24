@@ -5,8 +5,10 @@ using System.Text;
 namespace RW.Desktop.E2E.Infrastructure;
 
 /// <summary>
-/// Minimal localhost HTTP server that serves one deterministic test page to the Chrome tests,
-/// so they have a stable, offline target that does not depend on any external web service.
+/// Minimal localhost HTTP server that serves a deterministic test page with a
+/// <c>&lt;textarea id="prediction-input"&gt;</c> element. Used by the Chrome prediction
+/// tests to provide a stable, offline target page that does not depend on any external
+/// web service.
 /// </summary>
 /// <remarks>
 /// The server binds to a random available port on <c>127.0.0.1</c> so it never conflicts
@@ -16,8 +18,9 @@ public sealed class LocalhostTestPageServer : IDisposable
 {
     private readonly HttpListener _listener;
     private readonly Thread _acceptThread;
-    private readonly string _pageHtml;
     private volatile bool _running;
+
+    private readonly string _html;
 
     /// <summary>
     /// The full base URL of the served page, e.g. <c>http://127.0.0.1:49152/</c>.
@@ -25,13 +28,11 @@ public sealed class LocalhostTestPageServer : IDisposable
     public string BaseUrl { get; }
 
     /// <summary>
-    /// Starts the server on a random available port on 127.0.0.1, serving <paramref name="pageHtml"/>
-    /// (<see cref="PredictionPage"/> when no page is given).
+    /// Starts the server on a random available port on 127.0.0.1.
     /// </summary>
-    public LocalhostTestPageServer(string? pageHtml = null)
+    public LocalhostTestPageServer(string html)
     {
-        _pageHtml = pageHtml ?? PredictionPage;
-
+        _html = html ?? throw new ArgumentNullException(nameof(html));
         // Find a free port by binding a TcpListener, then releasing it.
         var port = GetAvailablePort();
         var prefix = $"http://127.0.0.1:{port}/";
@@ -72,7 +73,8 @@ public sealed class LocalhostTestPageServer : IDisposable
             try
             {
                 var response = context.Response;
-                var buffer = Encoding.UTF8.GetBytes(_pageHtml);
+                var body = _html;
+                var buffer = Encoding.UTF8.GetBytes(body);
                 response.StatusCode = 200;
                 response.ContentType = "text/html; charset=utf-8";
                 response.ContentLength64 = buffer.Length;
@@ -86,25 +88,6 @@ public sealed class LocalhostTestPageServer : IDisposable
             }
         }
     }
-
-    /// <summary>
-    /// A heading and a single <c>&lt;textarea id="prediction-input"&gt;</c> that the test focuses and
-    /// types into. The textarea is positioned on the right side of the window so the Read&amp;Write
-    /// prediction popup cannot cover the typed text.
-    /// </summary>
-    public const string PredictionPage = """
-        <!DOCTYPE html>
-        <html lang="en">
-        <head>
-            <meta charset="utf-8" />
-            <title>Read&amp;Write Prediction Test Page</title>
-        </head>
-        <body  style="text-align: right;">
-            <h1>Read&amp;Write Prediction Test</h1>
-            <textarea id="prediction-input" aria-label="Prediction input" style="width: 400px; height: 200px;"></textarea>
-        </body>
-        </html>
-        """;
 
     /// <summary>
     /// The word on <see cref="DictionaryPage"/>. Read&amp;Write's basic dictionary is a curated word

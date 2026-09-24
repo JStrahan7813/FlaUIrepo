@@ -3,6 +3,8 @@ using FlaUI.Core.Conditions;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Exceptions;
 using FlaUI.Core.Tools;
+using System.Drawing;
+using System.Drawing.Imaging;
 using NUnit.Framework;
 using RW.Desktop.E2E.Infrastructure;
 using System.Runtime.InteropServices;
@@ -91,6 +93,181 @@ public sealed class ReadWriteToolbar : RwPageBase
             timeout ?? RwConfiguration.DefaultUiTimeout,
             RwConfiguration.ShortUiPoll).Result;
     }
+
+    /// <summary>
+    /// The visual state of the Play button icon as drawn by Read&amp;Write.
+    /// <c>Black</c> means idle/stopped, <c>Red</c> means actively reading.
+    /// </summary>
+    public enum PlayButtonVisualState
+    {
+        Unknown,
+        Black,
+        Red,
+    }
+
+    // UI Automation BoundingRectangle is reported in physical screen pixels. Make the capture
+    // thread per-monitor-DPI-aware while copying those pixels so Graphics.CopyFromScreen uses the
+    // same coordinate space on scaled displays.
+    private static readonly IntPtr DpiAwarenessContextPerMonitorAwareV2 = new(-4);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr dpiContext);
+
+    /// <summary>
+    /// Captures the Play button and classifies its visual state by pixel color.
+    /// The active Play icon in Read&amp;Write is pink/red; the idle icon is dark/grey on a light
+    /// toolbar background. The classification therefore looks for the active accent first and
+    /// treats a visible non-background icon without that accent as the idle/black state.
+    /// </summary>
+    public PlayButtonVisualState GetPlayButtonVisualState(TimeSpan? timeout = null) =>
+        ReadPlayButtonVisualSample(timeout).State;
+
+    private (PlayButtonVisualState State, int RedCandidates, int IdleCandidates, int SampledPixels, Rectangle Region)
+        ReadPlayButtonVisualSample(TimeSpan? timeout = null)
+    {
+        var play = TryGetPlayButton(timeout)
+                   ?? throw new InvalidOperationException(
+                       BuildTransportNotFoundMessage(AutomationIds.PlayButton, Names.PlayButton));
+
+        var bounds = play.BoundingRectangle;
+        var region = Rectangle.FromLTRB(bounds.X, bounds.Y, bounds.Right, bounds.Bottom);
+
+        if (region.Width <= 0 || region.Height <= 0)
+            return (PlayButtonVisualState.Unknown, 0, 0, 0, region);
+
+        using var bitmap = CapturePhysicalScreenRegion(region);
+
+        var redCandidates = 0;
+        var idleCandidates = 0;
+        var sampledPixels = 0;
+
+        for (var y = 0; y < bitmap.Height; y++)
+        {
+            for (var x = 0; x < bitmap.Width; x++)
+            {
+                var pixel = bitmap.GetPixel(x, y);
+                sampledPixels++;
+
+                // Active Play in current Read&Write builds is a saturated pink/red. Keep this
+                // intentionally tolerant for anti-aliasing and minor theme/build variations.
+                var isRed = pixel.R >= 140
+                            && pixel.R >= pixel.G + 40
+                            && pixel.R >= pixel.B + 40;
+
+                if (isRed)
+                {
+                    redCandidates++;
+                    continue;
+                }
+
+                // Idle Play is rendered dark/grey rather than as one exact RGB value. Count pixels
+                // clearly darker than the ~240 light toolbar background, but do not let red pixels
+                // contribute to the idle state.
+                if (Math.Max(pixel.R, Math.Max(pixel.G, pixel.B)) <= 210)
+                    idleCandidates++;
+            }
+        }
+
+        const int MinimumIconPixels = 20;
+        var state = redCandidates >= MinimumIconPixels
+            ? PlayButtonVisualState.Red
+            : idleCandidates >= MinimumIconPixels
+                ? PlayButtonVisualState.Black
+                : PlayButtonVisualState.Unknown;
+
+        TestContext.Progress.WriteLine(
+            $"[RW_E2E] Play button visual state: {state} "
+            + $"(redCandidates={redCandidates}, idleCandidates={idleCandidates}, sampledPixels={sampledPixels}, "
+            + $"region={region.Width}x{region.Height}, bounds={bounds})");
+
+        return (state, redCandidates, idleCandidates, sampledPixels, region);
+    }
+
+    private static Bitmap CapturePhysicalScreenRegion(Rectangle region)
+    {
+        var previousContext = SetThreadDpiAwarenessContext(DpiAwarenessContextPerMonitorAwareV2);
+        try
+        {
+            var bitmap = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppArgb);
+            using var graphics = Graphics.FromImage(bitmap);
+            graphics.CopyFromScreen(region.Location, Point.Empty, region.Size, CopyPixelOperation.SourceCopy);
+            return bitmap;
+        }
+        finally
+        {
+            if (previousContext != IntPtr.Zero)
+                SetThreadDpiAwarenessContext(previousContext);
+        }
+    }
+
+    /// <summary>
+    /// Polls until the Play button's visual state equals <paramref name="expected"/>.
+    /// </summary>
+    public bool WaitUntilPlayVisualState(PlayButtonVisualState expected, TimeSpan? timeout = null)
+    {
+        var t = timeout ?? RwConfiguration.DefaultUiTimeout;
+        var lastState = PlayButtonVisualState.Unknown;
+        var lastRed = 0;
+        var lastIdle = 0;
+        var lastSampled = 0;
+        var lastRegion = Rectangle.Empty;
+        PlayButtonVisualState? lastLoggedState = null;
+
+        var result = Retry.WhileFalse(
+            () =>
+            {
+                try
+                {
+                    var sample = ReadPlayButtonVisualSample(RwConfiguration.ShortUiPoll);
+                    lastState = sample.State;
+                    lastRed = sample.RedCandidates;
+                    lastIdle = sample.IdleCandidates;
+                    lastSampled = sample.SampledPixels;
+                    lastRegion = sample.Region;
+
+                    if (lastLoggedState != sample.State)
+                    {
+                        lastLoggedState = sample.State;
+                        TestContext.Progress.WriteLine(
+                            $"[RW_E2E] Play button state changed to: {sample.State} "
+                            + $"(redCandidates={sample.RedCandidates}, idleCandidates={sample.IdleCandidates}, "
+                            + $"sampledPixels={sample.SampledPixels}, region={sample.Region.Width}x{sample.Region.Height})");
+                    }
+
+                    return sample.State == expected;
+                }
+                catch (InvalidOperationException)
+                {
+                    // Button momentarily absent while the toolbar re-lays itself out.
+                    return false;
+                }
+            },
+            t,
+            RwConfiguration.ShortUiPoll).Result;
+
+        if (!result)
+        {
+            TestContext.Progress.WriteLine(
+                $"[RW_E2E] WaitUntilPlayVisualState({expected}) timed out after {t.TotalSeconds:0}s. "
+                + $"Last observed: redCandidates={lastRed}, idleCandidates={lastIdle}, "
+                + $"sampledPixels={lastSampled}, region={lastRegion.Width}x{lastRegion.Height}, "
+                + $"lastState={lastState}.");
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Waits until the Play button icon is red (actively reading).
+    /// </summary>
+    public bool WaitUntilPlayIsRed(TimeSpan? timeout = null) =>
+        WaitUntilPlayVisualState(PlayButtonVisualState.Red, timeout);
+
+    /// <summary>
+    /// Waits until the Play button icon has returned to its idle black/dark state.
+    /// </summary>
+    public bool WaitUntilPlayIsBlack(TimeSpan? timeout = null) =>
+        WaitUntilPlayVisualState(PlayButtonVisualState.Black, timeout);
 
     /// <summary>Dictionary tool on the toolbar (accessible name <c>Dictionary</c>).</summary>
     public Button? TryGetDictionaryButton(TimeSpan? timeout = null)

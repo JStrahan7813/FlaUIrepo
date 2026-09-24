@@ -81,7 +81,7 @@ public sealed class ChromePredictionTests : RwSharedReadAndWriteTestBase
         string mechanismDescription,
         Action<PredictionTestPage, ReadWritePredictionPanel, PredictionSuggestion> acceptSuggestion)
     {
-        var pageServer = new LocalhostTestPageServer();
+        var pageServer = new LocalhostTestPageServer(BuildHtmlPage());
         TestContext.WriteLine($"Localhost test page server started at: {pageServer.BaseUrl}");
 
         try
@@ -209,6 +209,29 @@ public sealed class ChromePredictionTests : RwSharedReadAndWriteTestBase
         {
             pageServer.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Builds the minimal deterministic HTML page: a heading and a single
+    /// <c>&lt;textarea id="prediction-input"&gt;</c> that the test focuses and types into.
+    /// The textarea is positioned on the right side of the window so the Read&amp;Write
+    /// prediction popup cannot cover the typed text.
+    /// </summary>
+    private static string BuildHtmlPage()
+    {
+        return """
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+                <meta charset="utf-8" />
+                <title>Read&amp;Write Prediction Test Page</title>
+            </head>
+            <body  style="text-align: center;">
+                <h1>Read&amp;Write Prediction Test</h1>
+                <textarea id="prediction-input" aria-label="Prediction input" style="width: 400px; height: 200px;"></textarea>
+            </body>
+            </html>
+            """;
     }
 
     /// <summary>

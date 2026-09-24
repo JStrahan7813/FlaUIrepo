@@ -3,6 +3,7 @@ using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
 using FlaUI.Core.WindowsAPI;
+using NUnit.Framework;
 using RW.Desktop.E2E.Infrastructure;
 
 namespace RW.Desktop.E2E.PageObjects.External;
@@ -137,10 +138,31 @@ public sealed class ChromeBrowser : RwPageBase
     /// Navigates to <paramref name="url"/> and waits for an element named <paramref name="landmarkName"/> to appear.
     /// Combines <see cref="NavigateTo"/> and <see cref="WaitForElementByName"/> — the pair is always used together.
     /// </summary>
-    public AutomationElement? NavigateAndWaitFor(string url, string landmarkName, TimeSpan? timeout = null)
+    /// <summary>
+    /// Navigates to <paramref name="url"/> and waits for an element named <paramref name="landmarkName"/> to appear.
+    /// </summary>
+    /// <param name="url"></param>
+    /// <param name="landmarkName"></param>
+    /// <param name="timeout"></param>
+    /// <returns></returns>
+    public AutomationElement? NavigateAndWaitFor(
+        string url,
+        string landmarkName,
+        TimeSpan? timeout = null)
     {
+        var t = timeout ?? RwConfiguration.DefaultUiTimeout;
+
         NavigateTo(url);
-        return WaitForElementByName(landmarkName, timeout);
+
+        var landmark = WaitForElementByName(landmarkName, t);
+        if (landmark is not null)
+            return landmark;
+
+        TestContext.WriteLine($"Navigation to '{url}' did not reach '{landmarkName}'. Retrying once.");
+
+        NavigateTo(url);
+
+        return WaitForElementByName(landmarkName, t);
     }
 
     /// <summary>

@@ -78,6 +78,9 @@ parameters:
   - name: 'Chrome Dictionary Test'
     script: './scripts/test-scripts/run-chrome-dictionary-test.ps1'
     needsOpenAiKey: true
+  - name: 'Chrome Speech Highlight Test'
+    script: './scripts/test-scripts/run-chrome-speech-highlight-test.ps1'
+    needsOpenAiKey: true
   - name: 'Chrome Check It Test'
     script: './scripts/test-scripts/run-chrome-checkit-test.ps1'
     needsOpenAiKey: false
