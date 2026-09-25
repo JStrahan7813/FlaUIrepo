@@ -143,11 +143,31 @@ public sealed class ChromePredictionTests : RwSharedReadAndWriteTestBase
                 page.Type(TypedPrefix);
             });
 
-            var suggestions = Evidence.Step("Read the suggestions from the Prediction panel", () =>
+            var suggestions = Evidence.Step("Wait for Prediction to catch up with the typed text", () =>
             {
-                var predicted = panel.WaitForSuggestions(SuggestionTimeout);
-                TestContext.WriteLine($"Suggestions offered: {panel.GetSuggestionSnapshot()}");
-                return predicted;
+                var deadline = DateTime.UtcNow + SuggestionTimeout;
+                IEnumerable<PredictionSuggestion> latest = Array.Empty<PredictionSuggestion>();
+
+                while (DateTime.UtcNow < deadline)
+                {
+                    latest = panel.WaitForSuggestions(RwConfiguration.ShortUiPoll);
+
+                    if (latest.Any(s =>
+                            s.Word.StartsWith(TypedPrefix, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        break;
+                    }
+
+                    Thread.Sleep((int)RwConfiguration.ShortUiPoll.TotalMilliseconds);
+                }
+
+                var evaluated = latest.ToList();
+
+                TestContext.WriteLine(
+                    $"Suggestions evaluated: "
+                    + $"{string.Join(", ", evaluated.Select(s => $"{s.FunctionKey} = {s.Word}"))}");
+
+                return evaluated;
             });
 
             Evidence.AttachScreensWithElement(chromeWindow, "Prediction panel beside the Chrome page");
@@ -163,10 +183,20 @@ public sealed class ChromePredictionTests : RwSharedReadAndWriteTestBase
                 .Where(s => s.Word.StartsWith(TypedPrefix, StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
-            Assert.That(
-                completions, Is.Not.Empty,
-                $"The Prediction panel offered {suggestions.Count} word(s) but none of them completes "
-                + $"'{TypedPrefix}': {panel.GetSuggestionSnapshot()}");
+            if (completions.Count == 0)
+            {
+                var evaluatedSnapshot = string.Join(
+                    ", ",
+                    suggestions.Select(s => $"{s.FunctionKey} = {s.Word}"));
+
+                var currentSnapshot = panel.GetSuggestionSnapshot();
+
+                Assert.Fail(
+                    $"The Prediction panel did not catch up with '{TypedPrefix}' within "
+                    + $"{SuggestionTimeout.TotalSeconds:0}s. "
+                    + $"Evaluated suggestions: {evaluatedSnapshot}. "
+                    + $"Current panel suggestions: {currentSnapshot}");
+            }
 
             var target = completions.FirstOrDefault(
                          s => string.Equals(s.Word, PreferredWord, StringComparison.OrdinalIgnoreCase))
