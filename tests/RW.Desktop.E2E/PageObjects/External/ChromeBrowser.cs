@@ -166,14 +166,67 @@ public sealed class ChromeBrowser : RwPageBase
     }
 
     /// <summary>
-    /// Reloads the current page (F5) and waits for <paramref name="landmarkName"/> to appear.
+    /// Reloads the current page (F5), waits for <paramref name="landmarkName"/> to appear, then
+    /// fails fast unless the RW extension is connected (see <see cref="EnsureReadWriteExtensionConnected"/>).
     /// Use after launch to force the RW extension to re-inject its content scripts.
     /// </summary>
     public AutomationElement? ReloadAndWaitFor(string landmarkName, TimeSpan? timeout = null)
     {
         Focus();
         Keyboard.Press(VirtualKeyShort.F5);
-        return WaitForElementByName(landmarkName, timeout);
+        var landmark = WaitForElementByName(landmarkName, timeout);
+        EnsureReadWriteExtensionConnected();
+        return landmark;
+    }
+
+    private const string ReadWriteExtensionId = "ofdopmlmgifpfkijadehmhjccbefaeec";
+    private static readonly TimeSpan NativeHostTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// Throws unless Chrome is running Read&amp;Write's native messaging host. The extension starts it as
+    /// soon as it runs, and without it Read&amp;Write gets no text from the page, so every feature fails.
+    /// </summary>
+    private static void EnsureReadWriteExtensionConnected()
+    {
+        var running = Retry.WhileFalse(
+            () => System.Diagnostics.Process.GetProcessesByName("NativeMessagingHost").Length > 0,
+            NativeHostTimeout,
+            RwConfiguration.ShortUiPoll).Result;
+
+        if (running)
+            return;
+
+        throw new InvalidOperationException(
+            $"Chrome did not start the Read&Write native messaging host within {NativeHostTimeout.TotalSeconds:0}s, "
+            + "so Read&Write cannot read or change this page. Check that 'Support for Read&Write Desktop' is enabled "
+            + $"in chrome://extensions for Chrome profile '{RwConfiguration.ChromeProfileDirectory}'. "
+            + DescribeExtensionDisableReasons());
+    }
+
+    // Best effort: Chrome's own record of why it disabled the extension. 8192 is
+    // DISABLE_EXTERNAL_EXTENSION - installed by the RW installer and never approved by a user.
+    private static string DescribeExtensionDisableReasons()
+    {
+        try
+        {
+            var path = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Google", "Chrome", "User Data", RwConfiguration.ChromeProfileDirectory, "Secure Preferences");
+            using var prefs = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+
+            if (!prefs.RootElement.GetProperty("extensions").GetProperty("settings")
+                    .TryGetProperty(ReadWriteExtensionId, out var extension))
+                return "Chrome has no record of the extension in that profile.";
+
+            var reasons = extension.TryGetProperty("disable_reasons", out var value) ? value.GetRawText() : "[]";
+            return reasons is "[]" or "0"
+                ? "Chrome lists no disable reason, so the extension is enabled but its host did not start or has exited."
+                : $"Chrome disable_reasons: {reasons} (8192 = installed by another program and not yet approved).";
+        }
+        catch (Exception ex)
+        {
+            return $"(Could not read Chrome's extension state: {ex.Message})";
+        }
     }
 
     /// <summary>
