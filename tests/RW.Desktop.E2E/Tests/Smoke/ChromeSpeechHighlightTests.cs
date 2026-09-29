@@ -156,13 +156,14 @@ public sealed class ChromeSpeechHighlightTests : RwSharedReadAndWriteTestBase
             });
 
             var playbackTimer = System.Diagnostics.Stopwatch.StartNew();
-
             TestContext.WriteLine(
                 "[RW_E2E] Playback RED confirmed; minimum-duration timer started.");
 
-            // The frame the vision check is asked about, captured mid-speech so the overlay
-            // is visible. Retaken each iteration of the loop so the last one is used.
-            string? visionFramePath = null;
+            // Capture once just after RED is confirmed, while the speech highlight is visible.
+            // The image request runs later, after speech has completed.
+            var visionFramePath = AiEyes.CaptureRegionOnly(
+                chromeWindow.BoundingRectangle,
+                VisionCheckFrameFileName);
 
             Evidence.Step("Verify active playback lasts at least 5 seconds", () =>
             {
@@ -201,26 +202,22 @@ public sealed class ChromeSpeechHighlightTests : RwSharedReadAndWriteTestBase
                             TestContext.WriteLine(
                                 $"[RW_E2E] Minimum active playback confirmed: "
                                 + $"RED observed at {elapsed.TotalSeconds:0.0}s.");
-
-                            // Capture a mid-speech frame for the AI vision check. CaptureRegionOnly
-                            // is used (not CheckAsync) because it does not focus the window, which
-                            // would dismiss the overlay. The frame is taken here, while speech is
-                            // still in flight, so the highlight is visible.
-                            visionFramePath = AiEyes.CaptureRegionOnly(
-                                chromeWindow.BoundingRectangle,
-                                VisionCheckFrameFileName);
-
                             break;
                         }
                     }
                     else if (state == ReadWriteToolbar.PlayButtonVisualState.Black)
                     {
-                        Assert.Fail(
-                            $"Speech completed too early. "
-                            + $"Play returned from red to black after "
-                            + $"{elapsed.TotalSeconds:0.0}s; "
-                            + $"RED must remain active for at least "
-                            + $"{MinimumActivePlaybackDuration.TotalSeconds:0.0}s.");
+                        if (elapsed < MinimumActivePlaybackDuration)
+                        {
+                            Assert.Fail(
+                                $"Speech completed too early. "
+                                + $"Play returned from red to black after "
+                                + $"{elapsed.TotalSeconds:0.0}s; "
+                                + $"RED must remain active for at least "
+                                + $"{MinimumActivePlaybackDuration.TotalSeconds:0.0}s.");
+                        }
+
+                        break;
                     }
                     else
                     {

@@ -50,8 +50,14 @@ public static class Evidence
     /// Read&amp;Write tool window next to the document it is acting on — which a single-window
     /// capture cannot show.
     /// </summary>
-    public static void AttachScreensWithElement(AutomationElement element, string name)
+    public static void AttachScreensWithElement(
+        AutomationElement element,
+        string name,
+        TimeSpan? delayBeforeCapture = null)
     {
+        if (delayBeforeCapture is { } delay && delay > TimeSpan.Zero)
+            Thread.Sleep(delay);
+
         Attach(name, () => Capture.ScreensWithElement(element));
     }
 

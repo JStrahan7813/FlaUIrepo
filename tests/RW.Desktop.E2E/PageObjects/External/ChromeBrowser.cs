@@ -303,4 +303,112 @@ public sealed class ChromeBrowser : RwPageBase
         Mouse.Up(MouseButton.Left);
         System.Threading.Thread.Sleep(300);
     }
+
+    /// <summary>
+    /// Brings the Chrome window to the foreground. Screenshot Reader photographs the screen as it is
+    /// when the button is clicked, so the page must be in front before its text is measured.
+    /// </summary>
+    public void FocusPage() => Focus();
+
+    /// <summary>
+    /// Locates <paramref name="text"/> on the page through the document's UIA <c>TextPattern</c>
+    /// and returns the screen rectangle it occupies, or <c>null</c> when Chrome exposes no document,
+    /// no text pattern, or the text is not laid out yet. Callers must treat a <c>null</c> as
+    /// "not found", not as "the text is missing" — the pattern is not guaranteed.
+    /// </summary>
+    /// <remarks>
+    /// Polled, because Chrome reports an empty range for text it has not laid out yet, which is the
+    /// state straight after a navigation. One deadline across both waits: finding the pane and then
+    /// finding the text laid out in it are two polls, and giving each the caller's timeout would
+    /// take twice as long as asked.
+    /// </remarks>
+    public System.Drawing.Rectangle? TryGetTextScreenRegion(string text, TimeSpan? timeout = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(text);
+
+        var deadline = DateTime.UtcNow + (timeout ?? RwConfiguration.DefaultUiTimeout);
+
+        var doc = UiRetry.FindFirstDescendant(
+            Window,
+            cf => cf.ByControlType(ControlType.Document),
+            deadline - DateTime.UtcNow);
+
+        if (doc?.Patterns.Text.IsSupported != true)
+            return null;
+
+        var pattern = doc.Patterns.Text.Pattern;
+
+        // Log DPI info to diagnose coordinate space mismatches.
+        var dc = NativeMethods.GetDC(IntPtr.Zero);
+        if (dc != IntPtr.Zero)
+        {
+            try
+            {
+                var logical = NativeMethods.GetDeviceCaps(dc, NativeMethods.HORZRES);
+                var physical = NativeMethods.GetDeviceCaps(dc, NativeMethods.DESKTOPHORZRES);
+                TestContext.WriteLine($"[TryGetTextScreenRegion] DPI: logical={logical}, physical={physical}, scale={(double)physical / logical:0.00}");
+            }
+            finally
+            {
+                NativeMethods.ReleaseDC(IntPtr.Zero, dc);
+            }
+        }
+
+        return Retry.WhileNull<System.Drawing.Rectangle?>(
+            () =>
+            {
+                try
+                {
+                    var range = pattern.DocumentRange.FindText(text, false, true);
+                    if (range is null)
+                        return null;
+
+                    var rectangles = range.GetBoundingRectangles();
+                    if (rectangles is not { Length: > 0 })
+                        return null;
+
+                    // Log each rectangle to diagnose shift issues.
+                    for (int i = 0; i < rectangles.Length; i++)
+                    {
+                        var r = rectangles[i];
+                        TestContext.WriteLine(
+                            $"[TryGetTextScreenRegion] Rect[{i}]: X={r.X}, Y={r.Y}, W={r.Width}, H={r.Height}");
+                    }
+
+                    var union = rectangles[0];
+                    foreach (var rectangle in rectangles.Skip(1))
+                        union = System.Drawing.Rectangle.Union(union, rectangle);
+
+                    TestContext.WriteLine(
+                        $"[TryGetTextScreenRegion] Union: X={union.X}, Y={union.Y}, W={union.Width}, H={union.Height}");
+
+                    return union.Width > 0 && union.Height > 0 ? union : null;
+                }
+                catch
+                {
+                    return null;
+                }
+            },
+            Later(deadline - DateTime.UtcNow, RwConfiguration.ShortUiPoll),
+            RwConfiguration.ShortUiPoll).Result;
+    }
+
+    /// <summary>Whatever is left of a deadline, but never less than one poll interval.</summary>
+    private static TimeSpan Later(TimeSpan remaining, TimeSpan minimum) =>
+        remaining > minimum ? remaining : minimum;
+
+    private static class NativeMethods
+    {
+        internal const int HORZRES = 8;
+        internal const int DESKTOPHORZRES = 118;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        internal static extern IntPtr GetDC(IntPtr hWnd);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        internal static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+        internal static extern int GetDeviceCaps(IntPtr hdc, int index);
+    }
 }

@@ -104,6 +104,11 @@ parameters:
   - name: 'Word Screenshot Reader Test'
     script: './scripts/test-scripts/run-word-screenshot-reader-test.ps1'
     needsOpenAiKey: true
+  # Drives the mouse over a Chrome page and plays audible speech; same voice and audio device
+  # requirement as the Word Screenshot Reader test.
+  - name: 'Chrome Screenshot Reader Test'
+    script: './scripts/test-scripts/run-chrome-screenshot-reader-test.ps1'
+    needsOpenAiKey: true
 
 # --- Agent maintenance steps, off for a normal run ----------------------------------------------
 # Queue-time checkboxes for provisioning or repairing an agent.

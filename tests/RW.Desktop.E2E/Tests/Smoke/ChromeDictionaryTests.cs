@@ -110,7 +110,10 @@ public sealed class ChromeDictionaryTests : RwSharedReadAndWriteTestBase
                 dictionaryWindow.Title, Is.EqualTo(ReadWriteDictionaryDialog.WindowName).IgnoreCase,
                 "A Read&Write window opened but it is not the Dictionary window.");
 
-            Evidence.AttachScreensWithElement(dictionaryWindow, "Dictionary panel beside the Chrome page");
+            Evidence.AttachScreensWithElement(
+                dictionaryWindow,
+                "Dictionary panel beside the Chrome page",
+                delayBeforeCapture: TimeSpan.FromSeconds(2));
 
             var lookedUpWord = Evidence.Step(
                 "Read the looked-up word from the Dictionary panel",
