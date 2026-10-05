@@ -170,6 +170,19 @@ public static class ReadWriteScreenshotReader
     }
 
     /// <summary>
+    /// Waits until the captured-image window has drawn its picture. Read&amp;Write shows the window
+    /// before its first paint, so a frame taken the moment it appears can be empty.
+    /// </summary>
+    public static bool WaitUntilCapturedImagePainted(NativeWindow window, TimeSpan? timeout = null)
+    {
+        return Retry.WhileFalse(
+                () => ShowsMoreThanOneColour(window.Bounds),
+                timeout ?? TimeSpan.FromSeconds(2),
+                RwConfiguration.ShortUiPoll)
+            .Result;
+    }
+
+    /// <summary>
     /// Closes the captured-image window, which is also how Read&amp;Write stops reading the capture.
     /// Returns whether it was gone within <paramref name="timeout"/>.
     /// </summary>
@@ -223,6 +236,29 @@ public static class ReadWriteScreenshotReader
 
     private static bool IsSelectionOverlay(NativeWindow window) =>
         string.Equals(window.Caption, SelectionOverlayWindowCaption, StringComparison.OrdinalIgnoreCase);
+
+    // Probes only the left half, inside the frame: the close button on the right paints before the
+    // picture does, so the whole window is not one colour even when the picture is missing.
+    private static bool ShowsMoreThanOneColour(Rectangle windowBounds)
+    {
+        var probe = Rectangle.FromLTRB(
+            windowBounds.Left + 6, windowBounds.Top + 6,
+            windowBounds.Left + windowBounds.Width / 2, windowBounds.Bottom - 6);
+
+        using var capture = FlaUI.Core.Capturing.Capture.Rectangle(AiEyes.ToPhysicalPixels(probe));
+        var bitmap = capture.Bitmap;
+        var first = bitmap.GetPixel(0, 0);
+
+        for (var y = 0; y < bitmap.Height; y++)
+        for (var x = 0; x < bitmap.Width; x++)
+        {
+            var pixel = bitmap.GetPixel(x, y);
+            if (Math.Abs(pixel.R - first.R) + Math.Abs(pixel.G - first.G) + Math.Abs(pixel.B - first.B) > 96)
+                return true;
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Visible top-level windows of <paramref name="processId"/> with a real area. The area filter

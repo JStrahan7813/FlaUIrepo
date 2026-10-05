@@ -300,6 +300,9 @@ public sealed class ChromeScreenshotReaderTests : RwSharedReadAndWriteTestBase
 
             // The result window is created by the first speech highlight event. Capture it while
             // speech is active; the spoken-word highlight disappears when reading finishes.
+            if (!ReadWriteScreenshotReader.WaitUntilCapturedImagePainted(capturedImageWindow!))
+                TestContext.WriteLine("The captured-image window still showed no picture; photographing it anyway.");
+
             var capturedTextFramePath = AiEyes.CaptureRegionOnly(capturedImageWindow!.Bounds, CapturedTextFrameFileName);
             AttachFrame(capturedTextFramePath, "Read&Write reading the captured text");
 

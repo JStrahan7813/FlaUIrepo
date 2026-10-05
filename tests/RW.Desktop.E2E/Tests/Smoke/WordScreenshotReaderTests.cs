@@ -210,8 +210,11 @@ public sealed class WordScreenshotReaderTests : RwSharedReadAndWriteTestBase
 
         TestContext.WriteLine($"Captured-image window: {capturedImageWindow}; capture was {targetRegion}.");
 
-        // Immediately, and reused for the vision check at the end: the box marking the spoken word
-        // is cleared as soon as speech reaches the end of the recognised text.
+        // As soon as the picture is drawn, and reused for the vision check at the end: the box marking
+        // the spoken word is cleared as soon as speech reaches the end of the recognised text.
+        if (!ReadWriteScreenshotReader.WaitUntilCapturedImagePainted(capturedImageWindow!))
+            TestContext.WriteLine("The captured-image window still showed no picture; photographing it anyway.");
+
         var capturedTextFramePath = AiEyes.CaptureRegionOnly(capturedImageWindow!.Bounds, CapturedTextFrameFileName);
         Evidence.AttachElement(wordWindow, "Read&Write reading the captured text");
 

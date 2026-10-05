@@ -68,7 +68,7 @@ public static class AiEyes
     /// screen capture copies. Identical at 100%; above it a DPI-unaware process is handed scaled
     /// coordinates while the capture reads raw pixels, so the picture comes from somewhere else.
     /// </summary>
-    private static Rectangle ToPhysicalPixels(Rectangle region)
+    internal static Rectangle ToPhysicalPixels(Rectangle region)
     {
         var dc = NativeMethods.GetDC(IntPtr.Zero);
         if (dc == IntPtr.Zero)
