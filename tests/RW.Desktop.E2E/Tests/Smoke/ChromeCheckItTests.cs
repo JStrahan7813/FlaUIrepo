@@ -90,22 +90,33 @@ public sealed class ChromeCheckItTests : RwSharedReadAndWriteTestBase
                 page.TypeText(MisspelledText);
             });
 
+            // Resolve and expand the toolbar before selecting: window resolution foregrounds Read&Write.
+            var toolbar = Evidence.Step("Attach to the Read&Write toolbar", GetReadAndWriteToolbar);
+            Evidence.Step("Find the Check It toolbar button", () =>
+                Assert.That(toolbar.TryGetCheckItButton(), Is.Not.Null, "Check It button not found."));
+
             Evidence.Step("Click at the front of the text, then select all of it", () =>
             {
+                browser.FocusPage();
                 page.ClickAtStartOfText();
                 page.SelectAll();
             });
 
             Evidence.AttachScreensWithElement(chromeWindow, "Chrome page with misspelled text selected, before Check It");
 
-            // Resolving the toolbar before Check It runs matches the pattern used by the other
-            // Read&Write toolbar tests, and keeps the target application's selection intact.
-            var toolbar = Evidence.Step("Attach to the Read&Write toolbar", GetReadAndWriteToolbar);
-
             var checkItWindow = Evidence.Step("Click Check It on the Read&Write toolbar", () =>
             {
-                toolbar.ClickCheckIt();
-                return ReadWriteCheckItDialog.WaitUntilVisible(SharedReadAndWriteApp, Apps.Automation);
+                try
+                {
+                    toolbar.ClickCheckIt();
+                    return ReadWriteCheckItDialog.WaitUntilVisible(SharedReadAndWriteApp, Apps.Automation);
+                }
+                catch
+                {
+                    Evidence.AttachScreensWithElement(chromeWindow,
+                        "Full desktop after Check It launch failed, before teardown");
+                    throw;
+                }
             });
 
             Assert.That(

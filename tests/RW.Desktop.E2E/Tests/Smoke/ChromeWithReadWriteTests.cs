@@ -108,14 +108,16 @@ public sealed class ChromeWithReadWriteTests : RwSharedReadAndWriteTestBase
         TestContext.WriteLine("Reloading page to ensure RW extension content scripts are active...");
         browser.ReloadAndWaitFor(ExpectedHeadingText, TimeSpan.FromSeconds(30));
 
+        // Resolve and expand the toolbar before selecting: window resolution foregrounds Read&Write.
+        TestContext.WriteLine("Getting Read&Write toolbar...");
+        var toolbar = GetReadAndWriteToolbar();
+        Assert.That(toolbar.TryGetHighlightButton(), Is.Not.Null, "Highlight Yellow button not found.");
+
         TestContext.WriteLine("Selecting all page content for highlighting...");
         browser.ClickContentArea();
         System.Threading.Thread.Sleep(300);
         browser.SelectAllContent();
         System.Threading.Thread.Sleep(300);
-
-        TestContext.WriteLine("Getting Read&Write toolbar...");
-        var toolbar = GetReadAndWriteToolbar();
 
         TestContext.WriteLine("Clicking Highlight button on the Read&Write toolbar...");
         toolbar.ClickHighlight();

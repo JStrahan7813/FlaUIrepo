@@ -364,6 +364,22 @@ public sealed class ReadWriteToolbar : RwPageBase
         InvokeOrClick(el, "Prediction");
     }
 
+    public AutomationElement ClickSummaries(TimeSpan? timeout = null, Action? beforeInvoke = null)
+    {
+        var element = TryGetFeatureElement("SummariesButton", "Summaries", timeout)
+                      ?? throw new InvalidOperationException(
+                          "Summaries button not found. Use a Workplace profile with Workplace Suite installed. "
+                          + $"Visible toolbar buttons: {GetButtonNamesSnapshot()}.");
+
+        if (!element.IsEnabled)
+            throw new InvalidOperationException("Summaries is disabled on the Read&Write toolbar.");
+
+        // Toolbar expansion/overflow can take focus; restore the source after finding the button.
+        beforeInvoke?.Invoke();
+        InvokeOrClick(element, "Summaries");
+        return element;
+    }
+
     /// <summary>
     /// Starts Screenshot Reader, which freezes the screen behind a full-screen selection overlay
     /// (<see cref="ReadWriteScreenshotReader"/>) for the user to drag a capture rectangle on.
