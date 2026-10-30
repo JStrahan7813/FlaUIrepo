@@ -285,7 +285,6 @@ public sealed class ReadWriteToolbar : RwPageBase
                       + $"Sign in button visible: {signInVisible}. "
                       + "If Dictionary is missing, verify Read&Write is signed in and selectors match this build.");
 
-        Focus();
         InvokeOrClick(el, "Dictionary");
     }
 
