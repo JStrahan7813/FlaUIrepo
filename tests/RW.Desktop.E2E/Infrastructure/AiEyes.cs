@@ -129,7 +129,6 @@ public static class AiEyes
     public static async Task<string?> AskAboutImageAsync(
         string imageBase64Png,
         string question,
-        double temperature,
         string imageDetail,
         CancellationToken cancellationToken = default)
     {
@@ -138,7 +137,7 @@ public static class AiEyes
             return null;
 
         var detail = NormalizeDetail(imageDetail);
-        using var doc = BuildChatCompletionDocument(imageBase64Png, question, temperature, detail);
+        using var doc = BuildChatCompletionDocument(imageBase64Png, question, detail);
         using var content = new StringContent(doc.RootElement.GetRawText(), Encoding.UTF8, "application/json");
         using var request = new HttpRequestMessage(HttpMethod.Post, ChatCompletionsUrl);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
@@ -171,7 +170,6 @@ public static class AiEyes
         string prompt,
         string responseMustContain,
         string imageFileName,
-        double temperature,
         string imageDetail,
         CancellationToken cancellationToken = default)
     {
@@ -182,7 +180,7 @@ public static class AiEyes
         RequireApiKeyOrStop();
 
         return CheckCapturedAsync(
-            CaptureOnly(element, imageFileName), prompt, responseMustContain, temperature, imageDetail, cancellationToken);
+            CaptureOnly(element, imageFileName), prompt, responseMustContain, imageDetail, cancellationToken);
     }
 
     /// <summary>
@@ -194,7 +192,6 @@ public static class AiEyes
         string imagePath,
         string prompt,
         string responseMustContain,
-        double temperature,
         string imageDetail,
         CancellationToken cancellationToken = default)
     {
@@ -223,7 +220,7 @@ public static class AiEyes
 
         TestContext.WriteLine($"[AiEyes] Asking about {imageFileName}: {prompt}");
 
-        var aiResponse = await AskAboutImageAsync(imageBase64, prompt, temperature, imageDetail, cancellationToken)
+        var aiResponse = await AskAboutImageAsync(imageBase64, prompt, imageDetail, cancellationToken)
             .ConfigureAwait(false);
 
         TestContext.WriteLine($"[AiEyes] AI response: {aiResponse ?? "(null)"}");
@@ -262,7 +259,6 @@ public static class AiEyes
     private static JsonDocument BuildChatCompletionDocument(
         string imageBase64Png,
         string question,
-        double temperature,
         string detail)
     {
         var systemText =
@@ -272,9 +268,8 @@ public static class AiEyes
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
-            writer.WriteString("model", "gpt-4o-mini");
-            writer.WriteNumber("temperature", temperature);
-            writer.WriteNumber("max_tokens", 1500);
+            writer.WriteString("model", "gpt-6-luna");
+            writer.WriteNumber("max_completion_tokens", 1500);
             writer.WritePropertyName("messages");
             writer.WriteStartArray();
 

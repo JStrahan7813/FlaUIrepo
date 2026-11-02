@@ -309,7 +309,6 @@ public sealed class WordSpeechHighlightTests : RwSharedReadAndWriteTestBase
                 + "from the rest of the sentence, the way selected text is. Otherwise answer No and "
                 + "describe what you see instead. Begin your answer with Yes or No.",
                 "Yes",
-                temperature: 0,
                 imageDetail: "high"));
     }
 }

@@ -134,7 +134,7 @@ public sealed class WordRefineTests : RwSharedReadAndWriteTestBase
                 + "Paraphrasing is allowed. Answer No if the result is unrelated to the source, "
                 + "there is a loading spinner or progress indicator, a placeholder, an error message, "
                 + "or no result text at all. Reply with exactly Yes or No.",
-                "Yes", 0, "high"));
+                "Yes", "high"));
     }
 
     private async Task WaitForRewriteProgressAsync()
@@ -155,7 +155,7 @@ public sealed class WordRefineTests : RwSharedReadAndWriteTestBase
                 answer = (await AiEyes.AskAboutImageAsync(Convert.ToBase64String(pngBytes),
                     "Is a loading/progress spinner visible on the large submit button below Choose Tone "
                     + "in the Refine window? Inspect the button itself. Reply with exactly Yes or No.",
-                    0, "high"))?.Trim().TrimEnd('.', '!');
+                    "high"))?.Trim().TrimEnd('.', '!');
                 TestContext.WriteLine($"Refine progress check {attempt}/3: {answer ?? "<unavailable>"}");
                 Assert.That(answer, Is.AnyOf("Yes", "No").IgnoreCase,
                     "The progress check must return Yes or No.");

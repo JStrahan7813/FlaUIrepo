@@ -120,7 +120,7 @@ public sealed class WordWorkplaceSuiteTests : RwSharedReadAndWriteTestBase
                 + "The summary may be short or generic and does not need to repeat the source wording. "
                 + "Answer No only if the area shows a loading spinner, a \"Crafting your new perspective\" "
                 + "placeholder, an error message, or is empty. Reply with exactly Yes or No.",
-                "Yes", 0, "high");
+                "Yes", "high");
         });
     }
 
@@ -143,7 +143,7 @@ public sealed class WordWorkplaceSuiteTests : RwSharedReadAndWriteTestBase
                 var rawResponse = (await AiEyes.AskAboutImageAsync(Convert.ToBase64String(pngBytes),
                     "Is a loading/progress spinner visible on the large black Apply Lens button "
                     + "in the Summaries window? Inspect the button itself. Reply with exactly Yes or No.",
-                    0, "high", timeout.Token))?.Trim();
+                    "high", timeout.Token))?.Trim();
                 timeout.Token.ThrowIfCancellationRequested();
                 TestContext.WriteLine(
                     $"[AiEyes] Summaries loading check {attempt} at +{sinceWindowSeen.Elapsed.TotalSeconds:F1}s: {rawResponse ?? "(null)"}");

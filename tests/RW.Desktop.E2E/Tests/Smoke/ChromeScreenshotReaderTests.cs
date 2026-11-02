@@ -349,7 +349,6 @@ public sealed class ChromeScreenshotReaderTests : RwSharedReadAndWriteTestBase
                     + "is no such rectangle, or if it is drawn somewhere other than around text on the "
                     + "page. Begin your answer with Yes or No.",
                     "Yes",
-                    temperature: 0,
                     imageDetail: "high"));
 
             // The recognised words are the proof the capture was read rather than merely taken: a
@@ -367,7 +366,6 @@ public sealed class ChromeScreenshotReaderTests : RwSharedReadAndWriteTestBase
                     + "the end of the line. Answer No only if this phrase is absent or the window "
                     + "says no words were found. Begin with Yes or No.",
                     "Yes",
-                    temperature: 0,
                     imageDetail: "high"));
         }
         finally

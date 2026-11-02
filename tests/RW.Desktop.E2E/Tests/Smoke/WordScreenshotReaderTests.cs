@@ -259,7 +259,6 @@ public sealed class WordScreenshotReaderTests : RwSharedReadAndWriteTestBase
                 + "it is drawn somewhere other than around text in the document. Begin your answer "
                 + "with Yes or No.",
                 "Yes",
-                temperature: 0,
                 imageDetail: "high"));
 
         // The recognised words are the proof the capture was read rather than merely taken: a
@@ -279,7 +278,6 @@ public sealed class WordScreenshotReaderTests : RwSharedReadAndWriteTestBase
                 + "it shows different text, if it says that no words were found, or if no text is "
                 + "legible. Begin your answer with Yes or No.",
                 "Yes",
-                temperature: 0,
                 imageDetail: "high"));
     }
 }

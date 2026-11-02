@@ -281,7 +281,6 @@ public sealed class ChromeSpeechHighlightTests : RwSharedReadAndWriteTestBase
                     + "The blue active-word highlight replaces the sentence background color for that word. "
                     + "Otherwise answer No. Begin with Yes or No.",
                     "Yes",
-                    temperature: 0,
                     imageDetail: "high"));
 
             Evidence.AttachScreensWithElement(

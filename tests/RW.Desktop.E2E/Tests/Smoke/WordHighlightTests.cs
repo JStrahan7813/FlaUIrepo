@@ -59,7 +59,6 @@ public sealed class WordHighlightTests : RwSharedReadAndWriteTestBase
             "Is any text in this Word document highlighted with a yellow background colour? Answer Yes or No only.",
             "Yes",
             "word_rw_highlight_test.png",
-            0,
             "high");
 
         TestContext.WriteLine("Highlight verified — AI vision confirmed yellow highlight is present.");

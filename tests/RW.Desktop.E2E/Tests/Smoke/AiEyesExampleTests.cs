@@ -34,7 +34,6 @@ public sealed class AiEyesExampleTests : RwSharedReadAndWriteTestBase
             "Does the Read And Write toolbar contain a play and stop button? Answer Yes or No only.",
             "Yes",
             "ReadWrite_window_ai_eyes.png",
-            0,
             "high");
     }
 }

@@ -80,7 +80,6 @@ public sealed class ChromeWithReadWriteTests : RwSharedReadAndWriteTestBase
             "Is any text on this web page highlighted with a yellow background colour? Answer Yes or No only.",
             "Yes",
             "chrome_rw_highlight_test.png",
-            0,
             "high");
 
         TestContext.WriteLine("Highlight verified — AI vision confirmed yellow highlight is present.");
@@ -136,7 +135,6 @@ public sealed class ChromeWithReadWriteTests : RwSharedReadAndWriteTestBase
             "Is any text on this web page highlighted with a yellow background colour? Answer Yes or No only.",
             "Yes",
             "chrome_rw_highlight_all_test.png",
-            0,
             "high");
 
         TestContext.WriteLine("Highlight verified — AI vision confirmed yellow highlight is present.");

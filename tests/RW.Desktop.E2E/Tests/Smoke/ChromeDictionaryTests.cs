@@ -171,7 +171,6 @@ public sealed class ChromeDictionaryTests : RwSharedReadAndWriteTestBase
                     + "box? Answer No if it shows no definition, or says that no definitions were "
                     + "found. Answer Yes or No only.",
                     "Yes",
-                    0,
                     "high"));
 
             Evidence.Step("Close the Dictionary panel", () =>
