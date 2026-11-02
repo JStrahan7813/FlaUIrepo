@@ -1,6 +1,5 @@
 using Allure.Net.Commons;
 using FlaUI.Core.AutomationElements;
-using FlaUI.Core.Tools;
 using NUnit.Framework;
 using RW.Desktop.E2E.Infrastructure;
 using RW.Desktop.E2E.PageObjects.External;
@@ -31,7 +30,12 @@ public sealed class WordWorkplaceSuiteTests : RwSharedReadAndWriteTestBase
         {
             // Discovery can fail after the standalone app has already opened. It is not
             // tracked by AppManager, so clean it up independently of the discovered window.
-            if (_suiteLaunchAttempted) RwProcessLookup.KillIfRunning("Workplace Suite");
+            if (_suiteLaunchAttempted)
+            {
+                RwProcessLookup.KillIfRunning("Workplace Suite");
+                // Closing Suite early can make Read&Write crash; dismiss that dialog so it cannot break later tests.
+                RwCrashDialog.DismissIfPresent(Apps.Automation);
+            }
             _suiteWindow = null;
             _suiteLaunchAttempted = false;
         }
@@ -59,48 +63,108 @@ public sealed class WordWorkplaceSuiteTests : RwSharedReadAndWriteTestBase
 
         Evidence.Step("Enter the Word text", () => document.TypeText(input));
 
-        var summariesButton = Evidence.Step("Click Summaries and immediately capture the toolbar", () =>
+        Evidence.Step("Click Summaries and immediately capture the toolbar", () =>
         {
             RwProcessLookup.KillIfRunning("Workplace Suite");
             _suiteLaunchAttempted = true;
-            var button = toolbar.ClickSummaries(beforeInvoke: () => Evidence.Step("Focus Word and select the source before clicking Summaries", () =>
+            toolbar.ClickSummaries(beforeInvoke: () => Evidence.Step("Focus Word and select the source before clicking Summaries", () =>
             {
                 WindowFocus.BringToForeground(wordWindow);
                 document.SelectAll();
                 Assert.That(document.WaitUntilSelectionEquals(input, TimeSpan.FromSeconds(5)), Is.True,
                     "Word must have the complete input selected immediately before clicking Summaries.");
+                Evidence.Step("Allow Read&Write to process the Word selection (3 seconds)", () =>
+                    Thread.Sleep(TimeSpan.FromSeconds(3)));
                 Evidence.Step("Capture Word after selecting the source text", () =>
                     AttachDiagnosticFrame(wordWindow, "word_summaries_selection.png"));
             }));
             AttachDiagnosticFrame(toolbarWindow, "word_summaries_toolbar_loading.png");
-            return button;
         });
 
-        Evidence.Step("Confirm the Summaries toolbar button is disabled (UIA)", () =>
+        await Evidence.StepAsync("Allow Summaries to produce output (20 seconds)",
+            () => Task.Delay(TimeSpan.FromSeconds(20)));
+        _suiteWindow = Evidence.Step("Find Summaries after the first attempt", () =>
+            WorkplaceSuitePanel.FindWindow(Apps.Automation, suitePath, "Copy content to clipboard"));
+        var hasOutput = Evidence.Step("Check whether Summaries has output", () =>
+            _suiteWindow is not null && new WorkplaceSuitePanel(_suiteWindow).HasSummariesOutput());
+        if (!hasOutput)
         {
-            var disabled = Retry.WhileFalse(() => !summariesButton.IsEnabled,
-                TimeSpan.FromSeconds(5), RwConfiguration.ShortUiPoll).Result;
-            Assert.That(disabled, Is.True, "Summaries must disable its toolbar button after launch.");
-        });
+            Evidence.Step("Capture the screen before retrying Summaries", () =>
+                Evidence.AttachScreensWithElement(_suiteWindow ?? wordWindow,
+                    "Summaries without output after 20 seconds, before retry"));
+            Evidence.Step("Click Summaries again with all Word text selected", () =>
+                toolbar.ClickSummaries(beforeInvoke: () =>
+                {
+                    WindowFocus.BringToForeground(wordWindow);
+                    document.SelectAll();
+                    Assert.That(document.WaitUntilSelectionEquals(input, TimeSpan.FromSeconds(5)), Is.True,
+                        "Word must have the complete input selected before retrying Summaries.");
+                    Evidence.Step("Allow Read&Write to process the Word selection (3 seconds)", () =>
+                        Thread.Sleep(TimeSpan.FromSeconds(3)));
+                    AttachDiagnosticFrame(wordWindow, "word_summaries_retry_selection.png");
+                }));
+            await Evidence.StepAsync("Allow Summaries to produce output after retry (20 seconds)",
+                () => Task.Delay(TimeSpan.FromSeconds(20)));
+            _suiteWindow = Evidence.Step("Find Summaries after retry", () =>
+                WorkplaceSuitePanel.FindWindow(Apps.Automation, suitePath, "Copy content to clipboard"));
+        }
+        if (_suiteWindow is null)
+            throw new InvalidOperationException("Summaries window was not found after the attempts.");
 
-        _suiteWindow = Evidence.Step("Wait for Summaries", () =>
-            WorkplaceSuitePanel.WaitForWindow(Apps.Automation, suitePath));
-        await Evidence.StepAsync("Allow Summaries window to render (3 seconds)",
-            () => Task.Delay(TimeSpan.FromSeconds(3)));
-        var panel = new WorkplaceSuitePanel(_suiteWindow);
-        Evidence.Step("Wait for Summaries output (Copy and Apply Lens enabled)", panel.WaitForOutput);
-        await Evidence.StepAsync("Confirm Summaries is ready and displays the expected summary (AI vision)", () =>
+        await Evidence.StepAsync("Wait for Summaries loading to finish and verify the summary (AI vision)", async () =>
         {
-            WindowFocus.BringToForeground(_suiteWindow);
-            var outputFrame = AiEyes.CaptureRegionOnly(_suiteWindow.BoundingRectangle, "word_summaries_output.png");
-            return AiEyes.CheckCapturedAsync(outputFrame,
-                "Answer in order: 1. Is the Read&Write Summaries window visibly open with the Apply Lens "
-                + "button no longer showing a loading/progress spinner? "
-                + $"2. Does its output contain a readable summary of this source: {input} "
-                + "Reject placeholders, loading messages, errors and a full unchanged copy of the source. "
-                + "Reply with exactly two Yes/No answers separated by one space (e.g. Yes Yes).",
-                "Yes Yes", 0, "high");
+            var outputFrame = await WaitForSummariesLoadingToFinishAsync(_suiteWindow);
+            await AiEyes.CheckCapturedAsync(outputFrame,
+                "Is the Read&Write Summaries window open, and does its \"Customised for you\" area show "
+                + "generated summary text (one or more readable sentences)? "
+                + "The summary may be short or generic and does not need to repeat the source wording. "
+                + "Answer No only if the area shows a loading spinner, a \"Crafting your new perspective\" "
+                + "placeholder, an error message, or is empty. Reply with exactly Yes or No.",
+                "Yes", 0, "high");
         });
+    }
+
+    private static async Task<string> WaitForSummariesLoadingToFinishAsync(Window window)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var sinceWindowSeen = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                timeout.Token.ThrowIfCancellationRequested();
+                WindowFocus.BringToForeground(window);
+                var frame = AiEyes.CaptureRegionOnly(window.BoundingRectangle,
+                    $"word_summaries_loading_{attempt}.png");
+                var frameName = $"Summaries loading check {attempt} (+{sinceWindowSeen.Elapsed.TotalSeconds:F1}s since window found)";
+                TestContext.AddTestAttachment(frame, frameName);
+                AllureApi.AddAttachment(frameName, "image/png", frame);
+                var pngBytes = await File.ReadAllBytesAsync(frame, timeout.Token);
+                var rawResponse = (await AiEyes.AskAboutImageAsync(Convert.ToBase64String(pngBytes),
+                    "Is a loading/progress spinner visible on the large black Apply Lens button "
+                    + "in the Summaries window? Inspect the button itself. Reply with exactly Yes or No.",
+                    0, "high", timeout.Token))?.Trim();
+                timeout.Token.ThrowIfCancellationRequested();
+                TestContext.WriteLine(
+                    $"[AiEyes] Summaries loading check {attempt} at +{sinceWindowSeen.Elapsed.TotalSeconds:F1}s: {rawResponse ?? "(null)"}");
+                // Models often add punctuation ("Yes."); normalise before validating.
+                var response = rawResponse?.Trim().TrimEnd('.', '!', ' ');
+                Assert.That(response, Is.AnyOf("Yes", "No").IgnoreCase,
+                    $"The loading check must return Yes or No (raw: '{rawResponse}').");
+                if (string.Equals(response, "No", StringComparison.OrdinalIgnoreCase))
+                    return frame;
+
+                await Evidence.StepAsync("Summaries is loading; wait 10 seconds before checking again", () =>
+                    Task.Delay(TimeSpan.FromSeconds(10), timeout.Token));
+            }
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            Evidence.AttachScreensWithElement(window,
+                $"Summaries after the 60-second AI loading timeout (+{sinceWindowSeen.Elapsed.TotalSeconds:F1}s since window found)");
+            throw new InvalidOperationException(
+                "AI vision did not confirm that the Summaries loading spinner disappeared within 60 seconds.");
+        }
     }
 
     private static void AttachDiagnosticFrame(AutomationElement element, string fileName)

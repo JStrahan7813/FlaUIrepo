@@ -370,12 +370,37 @@ public sealed class ReadWriteToolbar : RwPageBase
                           "Summaries button not found. Use a Workplace profile with Workplace Suite installed. "
                           + $"Visible toolbar buttons: {GetButtonNamesSnapshot()}.");
 
-        if (!element.IsEnabled)
-            throw new InvalidOperationException("Summaries is disabled on the Read&Write toolbar.");
+        // Toolbar expansion/overflow can take focus; restore the source after finding the button.
+        beforeInvoke?.Invoke();
+        if (!Retry.WhileFalse(() => element.IsEnabled,
+                timeout ?? TimeSpan.FromSeconds(5), RwConfiguration.ShortUiPoll).Result)
+            throw new InvalidOperationException("Summaries is disabled on the Read&Write toolbar after restoring the source focus.");
+
+        InvokeOrClick(element, "Summaries");
+        return element;
+    }
+
+    /// <summary>
+    /// Clicks Refine, the Workplace Suite feature beside Summaries. AutomationId <c>RefineButton</c>
+    /// is built from the icon name <c>Refine</c> (see <c>FeatureIconName="Refine"</c> in the staged
+    /// settings profile and <c>RWAppBarViewModel.AddNewButton("Refine", ...)</c> in the app).
+    /// Like Summaries, Read&amp;Write disables the button while the standalone app works
+    /// (<c>AppBarListener.ClickButton</c>, case <c>Refine</c>).
+    /// </summary>
+    public AutomationElement ClickRefine(TimeSpan? timeout = null, Action? beforeInvoke = null)
+    {
+        var element = TryGetFeatureElement("RefineButton", "Refine", timeout)
+                      ?? throw new InvalidOperationException(
+                          "Refine button not found. Use a Workplace profile with Workplace Suite installed. "
+                          + $"Visible toolbar buttons: {GetButtonNamesSnapshot()}.");
 
         // Toolbar expansion/overflow can take focus; restore the source after finding the button.
         beforeInvoke?.Invoke();
-        InvokeOrClick(element, "Summaries");
+        if (!Retry.WhileFalse(() => element.IsEnabled,
+                timeout ?? TimeSpan.FromSeconds(5), RwConfiguration.ShortUiPoll).Result)
+            throw new InvalidOperationException("Refine is disabled on the Read&Write toolbar after restoring the source focus.");
+
+        InvokeOrClick(element, "Refine");
         return element;
     }
 

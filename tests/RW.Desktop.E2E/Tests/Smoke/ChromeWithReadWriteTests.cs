@@ -57,14 +57,18 @@ public sealed class ChromeWithReadWriteTests : RwSharedReadAndWriteTestBase
 
         TestContext.WriteLine($"Page loaded — heading found: '{heading.Name}'");
 
-        TestContext.WriteLine("Selecting heading text for highlighting...");
-        browser.ClickAndSelectLine(heading);
-
         TestContext.WriteLine("Getting Read&Write toolbar...");
         var toolbar = GetReadAndWriteToolbar();
+        var highlightInvoke = toolbar.TryGetHighlightButton()?.Patterns.Invoke.PatternOrDefault
+            ?? throw new InvalidOperationException("Highlight button must support UIA Invoke to preserve Chrome focus.");
+
+        TestContext.WriteLine("Selecting heading text for highlighting...");
+        browser.FocusPage();
+        browser.ClickAndSelectLine(heading);
+        Thread.Sleep(TimeSpan.FromSeconds(1));
 
         TestContext.WriteLine("Clicking Highlight button on the Read&Write toolbar...");
-        toolbar.ClickHighlight();
+        highlightInvoke.Invoke();
 
         // Give the RW Desktop Support extension time to inject the highlight into the DOM.
         System.Threading.Thread.Sleep(10000);

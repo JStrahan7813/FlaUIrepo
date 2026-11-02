@@ -211,6 +211,9 @@ public static class AiEyes
         try { AllureApi.AddAttachment(imageFileName, "image/png", imagePath); }
         catch { /* Allure not available in all run contexts */ }
 
+        // Full-screen evidence before the AI call, so crash dialogs/overlays outside the region are visible in Allure.
+        Evidence.AttachScreen($"Full screen before AI check: {imageFileName}");
+
         var imageBase64 = Convert.ToBase64String(pngBytes);
         if (imageBase64.Length < 100)
         {

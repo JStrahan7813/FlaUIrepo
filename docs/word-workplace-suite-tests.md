@@ -1,4 +1,4 @@
-# Word: Summaries
+# Word: Summaries and Refine
 
 Existing Word coverage includes document launch/text entry, Dictionary, yellow highlighting,
 Prediction by click/function key, speech tracking, and Screenshot Reader.
@@ -62,6 +62,40 @@ executable. Each test closes the Suite window it used and terminates Suite proce
 including when window discovery fails. Window discovery allows at most 30 seconds;
 generation allows three minutes. The model must be downloaded before the test run.
 
+## Refine scenario
+
+`WordRefineTests.Word_SelectText_RefineToolbar_ProducesRewrittenMessage` follows the Summaries
+flow for the Refine button beside it. Verified in `C:\Development\ReadandWrite`:
+
+- `AppBarListener.ClickButton`, case `Refine`, reads the selection, rejects empty or over-1500-word
+  selections, disables the toolbar button and calls
+  `WorkplaceSuite.StartWorkplaceSuite(text, App.refine)`.
+- `WorkplaceSuite.LaunchWorkplaceSuite` starts the same `Workplace Suite.exe` with
+  `--apps [{"name":"refine",...}]`. Window discovery matches the configured executable path
+  and a window title containing `Refine`.
+- Toolbar AutomationId is `RefineButton` (icon name `Refine`, `Defaults.cs` `ToolbarRefine`).
+
+Captions were checked in the installed `app.asar`: the submit button is `Rewrite Message`
+(`translator.buttonRewrite`) and the generated result sits under the
+`Workplace-Friendly Version` heading (`translator.resultWorkplaceFriendly`). The window title is
+`Refine`.
+
+Flow: enter/select an informal message in Word, wait two seconds, capture the selection and copy
+it to the clipboard, then click Refine on the toolbar. Discover the Refine window within
+20 seconds and wait up to 20 seconds for its input text, read through UIA ValuePattern, to exactly
+match the selected Word message. Scroll down to show the input and attach `word_refine_input.png`
+to NUnit and Allure. Wait up to 20 seconds for `Rewrite Message` to become enabled.
+
+Click `Rewrite Message` and immediately capture `word_refine_rewrite_started.png` as evidence.
+Check the submit button's progress through screenshots and AiEyes up to three times: wait
+10 seconds before the first check, then 20 seconds before each subsequent check. Each check is
+logged in Allure with its screenshot. Continue as soon as progress disappears; fail if it is still
+visible on the third check. Then scroll down again and capture `word_refine_output.png`.
+The final AiEyes assertion requires readable generated result
+text similar in meaning to the Word source, allowing paraphrasing and rejecting unrelated text,
+loading indicators, placeholders, errors and missing output. The initial and final output
+frames are attached to Allure, and each test step is logged sequentially.
+
 ## Run prerequisites
 
 Use an English Workplace profile, an interactive desktop and Microsoft Word. The toolbar
@@ -89,6 +123,8 @@ Summaries is registered in `azure-pipelines.yml` as `Word Summaries Test` for no
 using `scripts/test-scripts/run-word-summaries-test.ps1`. Fast mode runs the same scenario
 through `fast-word-test-filters.txt`.
 The runner defaults to the Summaries method. The class filter also selects this single test.
+Refine is registered as `Word Refine Test` with `run-word-refine-test.ps1`, and its scenario is
+in the same fast Word group.
 
 The Azure agent needs `WorkplaceSuite\Workplace Suite.exe` in the downloaded RWBuildOutput
 beside `ReadAndWrite.exe`, plus an English Workplace profile. If the agent is not already

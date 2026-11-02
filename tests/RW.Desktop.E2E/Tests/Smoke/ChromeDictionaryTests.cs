@@ -1,4 +1,6 @@
 using NUnit.Framework;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Tools;
 using RW.Desktop.E2E.Infrastructure;
 using RW.Desktop.E2E.PageObjects.External;
 using RW.Desktop.E2E.PageObjects.Internal;
@@ -67,6 +69,12 @@ public sealed class ChromeDictionaryTests : RwSharedReadAndWriteTestBase
                 browser.ReloadAndWaitFor(PageHeading, PageLoadTimeout);
             });
 
+            // Resolve the toolbar and InvokePattern before selecting; neither may take focus afterwards.
+            var toolbar = Evidence.Step("Attach to the Read&Write toolbar", GetReadAndWriteToolbar);
+            var dictionaryInvoke = Evidence.Step("Find the Dictionary toolbar action", () =>
+                toolbar.TryGetDictionaryButton()?.Patterns.Invoke.PatternOrDefault
+                ?? throw new InvalidOperationException("Dictionary button must support UIA Invoke to preserve Chrome focus."));
+
             Evidence.Step($"Select '{WordToLookUp}' in the page", () =>
             {
                 var wordElement = browser.WaitForElementByName(WordToLookUp, PageLoadTimeout)
@@ -75,6 +83,8 @@ public sealed class ChromeDictionaryTests : RwSharedReadAndWriteTestBase
                         + "Check that the localhost test page loaded and is serving the Dictionary page.");
 
                 browser.DoubleClickToSelectWord(wordElement);
+                Evidence.Step("Allow the Chrome selection to reach Read&Write (1 second)", () =>
+                    Thread.Sleep(TimeSpan.FromSeconds(1)));
             });
 
             var selectionMatched = browser.WaitUntilSelectionEquals(WordToLookUp, SelectionTimeout);
@@ -95,11 +105,9 @@ public sealed class ChromeDictionaryTests : RwSharedReadAndWriteTestBase
                     $"Expected '{WordToLookUp}' to be selected in the page, but the selection was '{selectedText}'.");
             }
 
-            var toolbar = Evidence.Step("Attach to the Read&Write toolbar", GetReadAndWriteToolbar);
-
             var dictionaryWindow = Evidence.Step("Click Dictionary on the Read&Write toolbar", () =>
             {
-                toolbar.ClickDictionary();
+                dictionaryInvoke.Invoke();
                 return ReadWriteDictionaryDialog.WaitUntilVisible(SharedReadAndWriteApp, Apps.Automation);
             });
 
@@ -115,21 +123,38 @@ public sealed class ChromeDictionaryTests : RwSharedReadAndWriteTestBase
                 "Dictionary panel beside the Chrome page",
                 delayBeforeCapture: TimeSpan.FromSeconds(2));
 
-            var lookedUpWord = Evidence.Step(
-                "Read the looked-up word from the Dictionary panel",
-                () => ReadWriteDictionaryDialog.TryGetLookedUpWord(dictionaryWindow));
+            string? lookedUpWord = null;
+            Evidence.Step("Wait for the selected word in the Dictionary search field", () =>
+            {
+                Retry.WhileFalse(() =>
+                {
+                    lookedUpWord = null;
+                    try
+                    {
+                        var searchBox = dictionaryWindow.FindFirstDescendant(cf => cf.ByAutomationId("txtWord"));
+                        if (searchBox is not null)
+                            lookedUpWord = (searchBox.Patterns.Value.IsSupported
+                                ? searchBox.Patterns.Value.Pattern.Value.Value
+                                : searchBox.AsTextBox().Text)?.Trim();
+                    }
+                    catch (System.Runtime.InteropServices.COMException) { }
+                    catch (FlaUI.Core.Exceptions.ElementNotAvailableException) { }
+                    return string.Equals(lookedUpWord, WordToLookUp, StringComparison.OrdinalIgnoreCase);
+                }, TimeSpan.FromSeconds(15), RwConfiguration.ShortUiPoll);
+            });
 
             TestContext.WriteLine($"Word selected : '{WordToLookUp}'");
             TestContext.WriteLine($"Word looked up: '{lookedUpWord ?? "(null)"}'");
 
+            if (!string.Equals(lookedUpWord, WordToLookUp, StringComparison.OrdinalIgnoreCase))
+                Evidence.AttachScreensWithElement(dictionaryWindow, "Dictionary search field mismatch");
+
             Assert.That(
                 lookedUpWord, Is.Not.Null,
-                "Could not read the looked-up word from the Dictionary panel.");
+                "Could not read the Dictionary search field 'txtWord' through UIA.");
             Assert.That(
                 lookedUpWord, Is.EqualTo(WordToLookUp).IgnoreCase,
-                $"The Dictionary shows '{lookedUpWord}' but '{WordToLookUp}' was selected in Chrome. "
-                + "A different word means the selection reached Read&Write in a state the extension "
-                + "had not updated yet.");
+                $"The Dictionary search field 'txtWord' reads '{lookedUpWord}', expected '{WordToLookUp}'.");
 
             // Costs an OpenAI call on every run and fails outright without a key - the pipeline entry
             // for this scenario sets needsOpenAiKey: true for that reason.

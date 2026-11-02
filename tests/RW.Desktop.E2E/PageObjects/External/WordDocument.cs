@@ -276,7 +276,6 @@ public sealed class WordDocument : RwPageBase
             if (pane is not null && pane.Patterns.Text.IsSupported)
             {
                 pane.Patterns.Text.Pattern.DocumentRange.Select();
-                return;
             }
         }
         catch { }

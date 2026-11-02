@@ -100,6 +100,8 @@ public sealed class ChromeCheckItTests : RwSharedReadAndWriteTestBase
                 browser.FocusPage();
                 page.ClickAtStartOfText();
                 page.SelectAll();
+                Evidence.Step("Allow the Chrome selection to reach Read&Write (1 second)", () =>
+                    Thread.Sleep(TimeSpan.FromSeconds(1)));
             });
 
             Evidence.AttachScreensWithElement(chromeWindow, "Chrome page with misspelled text selected, before Check It");

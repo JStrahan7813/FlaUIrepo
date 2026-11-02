@@ -61,6 +61,9 @@ public static class Evidence
         Attach(name, () => Capture.ScreensWithElement(element));
     }
 
+    /// <summary>Attaches a screenshot of the primary screen. Never throws.</summary>
+    public static void AttachScreen(string name) => Attach(name, () => Capture.Screen());
+
     /// <summary>Attaches a screenshot of a single element or window.</summary>
     public static void AttachElement(AutomationElement element, string name)
     {

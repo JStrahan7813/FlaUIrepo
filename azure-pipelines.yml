@@ -94,6 +94,10 @@ parameters:
   - name: 'Word Summaries Test'
     script: './scripts/test-scripts/run-word-summaries-test.ps1'
     needsOpenAiKey: true
+  # Requires a Workplace profile and WorkplaceSuite beside the Read&Write executable.
+  - name: 'Word Refine Test'
+    script: './scripts/test-scripts/run-word-refine-test.ps1'
+    needsOpenAiKey: true
   - name: 'Notepad Dictionary Test'
     script: './scripts/test-scripts/run-dictionary-test.ps1'
     needsOpenAiKey: false

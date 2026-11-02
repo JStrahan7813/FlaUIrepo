@@ -212,15 +212,23 @@ public sealed class WordScreenshotReaderTests : RwSharedReadAndWriteTestBase
 
         // As soon as the picture is drawn, and reused for the vision check at the end: the box marking
         // the spoken word is cleared as soon as speech reaches the end of the recognised text.
-        if (!ReadWriteScreenshotReader.WaitUntilCapturedImagePainted(capturedImageWindow!))
+        if (!ReadWriteScreenshotReader.WaitUntilCapturedImagePainted(
+                capturedImageWindow!, TimeSpan.FromSeconds(5)))
             TestContext.WriteLine("The captured-image window still showed no picture; photographing it anyway.");
 
-        var capturedTextFramePath = AiEyes.CaptureRegionOnly(capturedImageWindow!.Bounds, CapturedTextFrameFileName);
+        // The Word window region rather than the small result window alone: the evidence has to show
+        // the document with the passage and the captured-text window reading it on top of it.
+        var capturedTextFramePath = AiEyes.CaptureRegionOnly(wordWindow.BoundingRectangle, CapturedTextFrameFileName);
         Evidence.AttachElement(wordWindow, "Read&Write reading the captured text");
+
+        // Closing the captured-image window stops Read&Write reading, so let the speech run on
+        // after the frames above instead of cutting it off a couple of words in.
+        Evidence.Step("Let Read&Write keep reading the captured text (2 seconds)", () =>
+            Thread.Sleep(TimeSpan.FromSeconds(2)));
 
         Evidence.Step("Close the captured-image window and confirm it is gone", () =>
             Assert.That(
-                ReadWriteScreenshotReader.CloseCapturedImageWindow(capturedImageWindow.Handle), Is.True,
+                ReadWriteScreenshotReader.CloseCapturedImageWindow(capturedImageWindow!.Handle), Is.True,
                 "The captured-image window did not close. It is topmost, so one left behind sits over "
                 + "every test that follows."));
 
@@ -262,10 +270,12 @@ public sealed class WordScreenshotReaderTests : RwSharedReadAndWriteTestBase
                 capturedTextFramePath,
                 // Asks only for the start of the passage: Read&Write's own close button covers the
                 // end of the line, so requiring the whole sentence asks for something not in shot.
-                "This is a small window showing a picture of captured text. Answer Yes only if the "
-                + $"text in the picture begins with \"{PassageStart}\". The right-hand end of the "
-                + "line is covered by a close button, so the last word or two is missing — that is "
-                + "expected, and so is a coloured box drawn over the word being spoken. Answer No if "
+                "This is a screenshot of a Microsoft Word window and, on top of it, a small Read&Write "
+                + "window containing a picture of one line of "
+                + "captured text. Answer Yes only if that small window's picture shows text that begins "
+                + $"with \"{PassageStart}\". The right-hand end of the line is covered by a close "
+                + "button, so the last word or two is missing — that is expected, and so is a coloured "
+                + "box drawn over the word being spoken. Answer No if the small window is absent, if "
                 + "it shows different text, if it says that no words were found, or if no text is "
                 + "legible. Begin your answer with Yes or No.",
                 "Yes",

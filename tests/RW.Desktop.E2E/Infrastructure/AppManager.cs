@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using FlaUI.Core;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.Tools;
 using FlaUI.UIA3;
 
@@ -284,6 +286,7 @@ public sealed class AppManager : IDisposable
             FileName = wordPath,
             Arguments = "/w",
             UseShellExecute = true,
+            WindowStyle = ProcessWindowStyle.Maximized,
         });
 
         var launchedPid = launched?.Id;
@@ -370,7 +373,10 @@ public sealed class AppManager : IDisposable
     public Application LaunchChrome()
     {
         if (TryAttachReusedApp(RwAppKind.Chrome, out var reused))
+        {
+            CloseChromeRestoreDialog(reused);
             return reused;
+        }
 
         var chromePath = RwConfiguration.ChromeExecutablePath;
         if (string.IsNullOrWhiteSpace(chromePath))
@@ -407,7 +413,38 @@ public sealed class AppManager : IDisposable
                 $"Chrome did not expose a browser window in {RwConfiguration.ChromeLaunchTimeout.TotalSeconds:0}s. " +
                 "Verify Chrome is installed and the agent has an interactive desktop session.");
 
-        return TrackLaunched(app, RwAppKind.Chrome);
+        TrackLaunched(app, RwAppKind.Chrome);
+        CloseChromeRestoreDialog(app);
+        return app;
+    }
+
+    private void CloseChromeRestoreDialog(Application app)
+    {
+        var dialogs = Retry.WhileNull(() =>
+        {
+            var found = app.GetAllTopLevelWindows(Automation)
+                .SelectMany(window => window.FindAllDescendants(cf => cf.ByClassName("RootView")))
+                .Where(element => element.Properties.AriaRole.ValueOrDefault == "alert"
+                    && element.FindFirstDescendant(cf => cf.ByClassName("BubbleDialogModelHostContentsView")) is not null)
+                .ToArray();
+            return found.Length > 0 ? found : null;
+        }, TimeSpan.FromSeconds(2), RwConfiguration.ShortUiPoll).Result;
+        if (dialogs is null)
+            return;
+
+        foreach (var dialog in dialogs)
+            Evidence.Step("Close Chrome restore alert", () =>
+            {
+                var frame = dialog.FindFirstDescendant(cf => cf.ByClassName("BubbleFrameView"));
+                var close = frame?.FindFirstChild(cf =>
+                    cf.ByControlType(ControlType.Button).And(cf.ByClassName("ImageButton")))
+                    ?? throw new InvalidOperationException("Chrome Restore pages dialog was found, but its Close button was not.");
+                var invoke = close.Patterns.Invoke.PatternOrDefault;
+                if (invoke is not null)
+                    invoke.Invoke();
+                else
+                    close.AsButton().Click();
+            });
     }
 
     private static Application? TryAttachChromeWithMainWindow(HashSet<int>? existingPids = null)
