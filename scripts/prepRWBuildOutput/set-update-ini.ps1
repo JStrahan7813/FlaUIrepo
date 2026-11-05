@@ -1,11 +1,19 @@
 [CmdletBinding()]
 param(
     [string]$RWBuildOutputRoot,
-    [string]$Edition = "Workplace"
+    [string]$Edition = "Workplace",
+    [Parameter(Mandatory = $true)]
+    [string]$Version
 )
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
+
+# An undefined ADO variable is not expanded: "$(WorkplaceVersion)" reaches the script literally.
+if ([string]::IsNullOrWhiteSpace($Version) -or $Version -match '^\$\(.*\)$') {
+    Write-Host "ERROR: Version is empty or an unresolved ADO macro ('$Version'). Define the WorkplaceVersion variable in Azure DevOps." -ForegroundColor Red
+    exit 1
+}
 
 $repoRoot = if (-not [string]::IsNullOrWhiteSpace($env:BUILD_SOURCESDIRECTORY)) {
     $env:BUILD_SOURCESDIRECTORY
@@ -35,22 +43,29 @@ if (-not (Test-Path -LiteralPath $iniPath -PathType Leaf)) {
     $iniPath = $found[0].FullName
 }
 
-Write-Host "Updating $iniPath with Edition=$Edition"
+Write-Host "Updating $iniPath with Edition=$Edition, Version=$Version"
 
 $lines = @(Get-Content -LiteralPath $iniPath)
-$newLine = "Edition=$Edition"
-$replaced = $false
 
-for ($i = 0; $i -lt $lines.Count; $i++) {
-    if ($lines[$i] -match '^\s*Edition\s*=') {
-        $lines[$i] = $newLine
-        $replaced = $true
+function Set-IniValue {
+    param([string[]]$Lines, [string]$Key, [string]$Value)
+
+    $replaced = $false
+    for ($i = 0; $i -lt $Lines.Count; $i++) {
+        if ($Lines[$i] -match ('^\s*' + [regex]::Escape($Key) + '\s*=')) {
+            $Lines[$i] = "$Key=$Value"
+            $replaced = $true
+        }
     }
+    if (-not $replaced) {
+        Write-Host "WARNING: '$Key' not found in Update.ini; appending it." -ForegroundColor Yellow
+        $Lines += "$Key=$Value"
+    }
+    return ,$Lines
 }
 
-if (-not $replaced) {
-    $lines += $newLine
-}
+$lines = Set-IniValue -Lines $lines -Key "Edition" -Value $Edition
+$lines = Set-IniValue -Lines $lines -Key "Version" -Value $Version
 
 Set-Content -LiteralPath $iniPath -Value $lines
 
