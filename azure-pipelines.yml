@@ -239,6 +239,15 @@ jobs:
         -ZipFile "$(Build.SourcesDirectory)\RWBuildOutput.zip"
         -Destination "$(Build.SourcesDirectory)\installers\RWBuildOutput"
 
+  - task: PowerShell@2
+    displayName: 'Set Edition=Workplace in Update.ini'
+    inputs:
+      targetType: filePath
+      filePath: './scripts/prepRWBuildOutput/set-update-ini-edition.ps1'
+      arguments: >
+        -RWBuildOutputRoot "$(Build.SourcesDirectory)\installers\RWBuildOutput"
+        -Edition Workplace
+
   # Read&Write reads its locale from the FIRST folder under Locale\, with a hard-coded branch for
   # AR and CA (Licence.cs). The raw drop ships every locale, so directories[0] is AR and it starts
   # up Arabic - which makes Screenshot Reader ask ABBYY for the Arabic language, which the licence
