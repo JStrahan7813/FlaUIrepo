@@ -124,10 +124,8 @@ parameters:
   displayName: 'Uninstall RW and remove AppData / installation folders first'
   type: boolean
   default: false
-# Off for a normal run. When on: uninstall the agent copy, install the selected build of
-# definition 1604, restore the licence fixture, and run the tests against that install.
 - name: downloadRwInstaller
-  displayName: 'Uninstall RW, install the selected build, and test that install'
+  displayName: 'Also download the RW installer (needed only for a full install)'
   type: boolean
   default: false
 - name: runInitialSmokeTest
@@ -156,8 +154,7 @@ pool:
 jobs:
 - job: run_ui_tests
   displayName: 'Agent job 1'
-  # A full install of the Workplace setup plus the UI suite does not fit in an hour.
-  timeoutInMinutes: ${{ iif(eq(parameters.downloadRwInstaller, true), 180, 60) }}
+  timeoutInMinutes: 60
   cancelTimeoutInMinutes: 5
   workspace:
     clean: all
@@ -183,9 +180,7 @@ jobs:
       version: 8.x
       checkForExistingVersion: true
 
-  # A full install always uninstalls first. The scrub also deletes the user profile, so the
-  # licence fixture is copied back later in this job.
-  - ${{ if or(eq(parameters.uninstallAndCleanAgent, true), eq(parameters.downloadRwInstaller, true)) }}:
+  - ${{ if eq(parameters.uninstallAndCleanAgent, true) }}:
     - task: PowerShell@2
       displayName: 'Uninstall and remove appdata and other installation folders'
       inputs:
@@ -210,7 +205,7 @@ jobs:
 
   - ${{ if eq(parameters.downloadRwInstaller, true) }}:
     - task: DownloadPipelineArtifact@2
-      displayName: 'Download RW Installer'
+      displayName: 'Download RW Installer (only if needed for full install)'
       inputs:
         buildType: specific
         project: 'b145dea6-7dfd-4d74-b01e-38a5c1934b0a'
@@ -218,16 +213,7 @@ jobs:
         buildVersionToDownload: ${{ parameters.rwBuildVersion }}
         pipelineId: ${{ parameters.rwBuildRunId }}
         artifactName: 'ReadAndWriteSelfExtractingExe_workplace'
-        targetPath: '$(Build.SourcesDirectory)\installers\RWInstaller'
-
-    # Sets RW_E2E_RW_EXECUTABLE for the rest of this job, so the tests launch the
-    # installed build rather than the unzipped drop.
-    - task: PowerShell@2
-      displayName: 'Install downloaded Read&Write'
-      inputs:
-        targetType: filePath
-        filePath: './scripts/prepMachine/install-rw.ps1'
-        arguments: '-InstallerDirectory "$(Build.SourcesDirectory)\installers\RWInstaller"'
+        targetPath: '$(Build.SourcesDirectory)'
 
   # Paths passed explicitly: prepRWBuildOutput scripts fall back to a shallow repo-root guess.
   - task: PowerShell@2
@@ -308,8 +294,7 @@ jobs:
         filePath: './scripts/test-scripts/run-simple-test.ps1'
       continueOnError: true
 
-  # Uninstall deletes the profile. A full install restores the workplace licence and settings.
-  - ${{ if or(eq(parameters.copyFixturesToAppData, true), eq(parameters.downloadRwInstaller, true)) }}:
+  - ${{ if eq(parameters.copyFixturesToAppData, true) }}:
     - task: PowerShell@2
       displayName: 'Add License and Settings Files to Appdata'
       inputs:
