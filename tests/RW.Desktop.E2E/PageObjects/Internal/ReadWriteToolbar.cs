@@ -37,6 +37,16 @@ public sealed class ReadWriteToolbar : RwPageBase
     public void ClickPlay(TimeSpan? timeout = null) =>
         ClickTransport(AutomationIds.PlayButton, Names.PlayButton, timeout);
 
+    /// <summary>Attaches a screenshot cropped to the Play button.</summary>
+    public void CapturePlayButton(string attachmentName, TimeSpan? timeout = null)
+    {
+        var play = TryGetPlayButton(timeout)
+                   ?? throw new InvalidOperationException(
+                       BuildTransportNotFoundMessage(AutomationIds.PlayButton, Names.PlayButton));
+
+        Evidence.AttachElement(play, attachmentName);
+    }
+
     /// <summary>
     /// Pauses speech. While paused Read&amp;Write disables Play, Forward and Rewind — see
     /// <see cref="IsPlayEnabled"/>.
@@ -96,18 +106,17 @@ public sealed class ReadWriteToolbar : RwPageBase
 
     /// <summary>
     /// The visual state of the Play button icon as drawn by Read&amp;Write.
-    /// <c>Black</c> means idle/stopped, <c>Red</c> means actively reading.
+    /// <c>Black</c> means idle/stopped, <c>Purple</c> means actively reading.
     /// </summary>
     public enum PlayButtonVisualState
     {
         Unknown,
         Black,
-        Red,
+        Purple,
     }
 
-    // UI Automation BoundingRectangle is reported in physical screen pixels. Make the capture
-    // thread per-monitor-DPI-aware while copying those pixels so Graphics.CopyFromScreen uses the
-    // same coordinate space on scaled displays.
+    // Convert DPI-virtualized UIA bounds to framebuffer pixels before capturing the screen.
+    // Make the capture thread per-monitor-DPI-aware so CopyFromScreen uses that same coordinate space.
     private static readonly IntPtr DpiAwarenessContextPerMonitorAwareV2 = new(-4);
 
     [DllImport("user32.dll")]
@@ -115,14 +124,14 @@ public sealed class ReadWriteToolbar : RwPageBase
 
     /// <summary>
     /// Captures the Play button and classifies its visual state by pixel color.
-    /// The active Play icon in Read&amp;Write is pink/red; the idle icon is dark/grey on a light
+    /// The active Play indicator in Read&amp;Write is purple; the idle icon is dark/grey on a light
     /// toolbar background. The classification therefore looks for the active accent first and
     /// treats a visible non-background icon without that accent as the idle/black state.
     /// </summary>
     public PlayButtonVisualState GetPlayButtonVisualState(TimeSpan? timeout = null) =>
         ReadPlayButtonVisualSample(timeout).State;
 
-    private (PlayButtonVisualState State, int RedCandidates, int IdleCandidates, int SampledPixels, Rectangle Region)
+    private (PlayButtonVisualState State, int PurpleCandidates, int MaxPurplePixelsOnBottomRow, int IdleCandidates, int SampledPixels, Rectangle Region)
         ReadPlayButtonVisualSample(TimeSpan? timeout = null)
     {
         var play = TryGetPlayButton(timeout)
@@ -130,57 +139,68 @@ public sealed class ReadWriteToolbar : RwPageBase
                        BuildTransportNotFoundMessage(AutomationIds.PlayButton, Names.PlayButton));
 
         var bounds = play.BoundingRectangle;
-        var region = Rectangle.FromLTRB(bounds.X, bounds.Y, bounds.Right, bounds.Bottom);
+        var region = AiEyes.ToPhysicalPixels(
+            Rectangle.FromLTRB(bounds.X, bounds.Y, bounds.Right, bounds.Bottom));
 
         if (region.Width <= 0 || region.Height <= 0)
-            return (PlayButtonVisualState.Unknown, 0, 0, 0, region);
+            return (PlayButtonVisualState.Unknown, 0, 0, 0, 0, region);
 
         using var bitmap = CapturePhysicalScreenRegion(region);
 
-        var redCandidates = 0;
+        var purpleCandidates = 0;
+        var maxPurplePixelsOnBottomRow = 0;
         var idleCandidates = 0;
         var sampledPixels = 0;
+        var bottomBandHeight = Math.Max(3, bitmap.Height / 4);
 
         for (var y = 0; y < bitmap.Height; y++)
         {
+            var purplePixelsInRow = 0;
+
             for (var x = 0; x < bitmap.Width; x++)
             {
                 var pixel = bitmap.GetPixel(x, y);
                 sampledPixels++;
 
-                // Active Play in current Read&Write builds is a saturated pink/red. Keep this
-                // intentionally tolerant for anti-aliasing and minor theme/build variations.
-                var isRed = pixel.R >= 140
-                            && pixel.R >= pixel.G + 40
-                            && pixel.R >= pixel.B + 40;
+                // Keep the purple hue check tolerant for anti-aliasing and theme variations.
+                var isPurple = pixel.R >= 90
+                               && pixel.B >= 100
+                               && pixel.R >= pixel.G + 20
+                               && pixel.B >= pixel.G + 30;
 
-                if (isRed)
+                if (isPurple)
                 {
-                    redCandidates++;
+                    purpleCandidates++;
+                    purplePixelsInRow++;
                     continue;
                 }
 
                 // Idle Play is rendered dark/grey rather than as one exact RGB value. Count pixels
-                // clearly darker than the ~240 light toolbar background, but do not let red pixels
+                // clearly darker than the ~240 light toolbar background, but do not let purple pixels
                 // contribute to the idle state.
                 if (Math.Max(pixel.R, Math.Max(pixel.G, pixel.B)) <= 210)
                     idleCandidates++;
             }
+
+            if (y >= bitmap.Height - bottomBandHeight)
+                maxPurplePixelsOnBottomRow = Math.Max(maxPurplePixelsOnBottomRow, purplePixelsInRow);
         }
 
         const int MinimumIconPixels = 20;
-        var state = redCandidates >= MinimumIconPixels
-            ? PlayButtonVisualState.Red
+        var hasPurpleUnderline = maxPurplePixelsOnBottomRow >= Math.Max(2, region.Width / 4);
+        var state = purpleCandidates >= MinimumIconPixels || hasPurpleUnderline
+            ? PlayButtonVisualState.Purple
             : idleCandidates >= MinimumIconPixels
                 ? PlayButtonVisualState.Black
                 : PlayButtonVisualState.Unknown;
 
         TestContext.Progress.WriteLine(
             $"[RW_E2E] Play button visual state: {state} "
-            + $"(redCandidates={redCandidates}, idleCandidates={idleCandidates}, sampledPixels={sampledPixels}, "
+            + $"(purpleCandidates={purpleCandidates}, maxPurplePixelsOnBottomRow={maxPurplePixelsOnBottomRow}, "
+            + $"idleCandidates={idleCandidates}, sampledPixels={sampledPixels}, "
             + $"region={region.Width}x{region.Height}, bounds={bounds})");
 
-        return (state, redCandidates, idleCandidates, sampledPixels, region);
+        return (state, purpleCandidates, maxPurplePixelsOnBottomRow, idleCandidates, sampledPixels, region);
     }
 
     private static Bitmap CapturePhysicalScreenRegion(Rectangle region)
@@ -207,7 +227,8 @@ public sealed class ReadWriteToolbar : RwPageBase
     {
         var t = timeout ?? RwConfiguration.DefaultUiTimeout;
         var lastState = PlayButtonVisualState.Unknown;
-        var lastRed = 0;
+        var lastPurple = 0;
+        var lastPurpleBottomRow = 0;
         var lastIdle = 0;
         var lastSampled = 0;
         var lastRegion = Rectangle.Empty;
@@ -220,7 +241,8 @@ public sealed class ReadWriteToolbar : RwPageBase
                 {
                     var sample = ReadPlayButtonVisualSample(RwConfiguration.ShortUiPoll);
                     lastState = sample.State;
-                    lastRed = sample.RedCandidates;
+                    lastPurple = sample.PurpleCandidates;
+                    lastPurpleBottomRow = sample.MaxPurplePixelsOnBottomRow;
                     lastIdle = sample.IdleCandidates;
                     lastSampled = sample.SampledPixels;
                     lastRegion = sample.Region;
@@ -230,7 +252,9 @@ public sealed class ReadWriteToolbar : RwPageBase
                         lastLoggedState = sample.State;
                         TestContext.Progress.WriteLine(
                             $"[RW_E2E] Play button state changed to: {sample.State} "
-                            + $"(redCandidates={sample.RedCandidates}, idleCandidates={sample.IdleCandidates}, "
+                            + $"(purpleCandidates={sample.PurpleCandidates}, "
+                            + $"maxPurplePixelsOnBottomRow={sample.MaxPurplePixelsOnBottomRow}, "
+                            + $"idleCandidates={sample.IdleCandidates}, "
                             + $"sampledPixels={sample.SampledPixels}, region={sample.Region.Width}x{sample.Region.Height})");
                     }
 
@@ -249,7 +273,8 @@ public sealed class ReadWriteToolbar : RwPageBase
         {
             TestContext.Progress.WriteLine(
                 $"[RW_E2E] WaitUntilPlayVisualState({expected}) timed out after {t.TotalSeconds:0}s. "
-                + $"Last observed: redCandidates={lastRed}, idleCandidates={lastIdle}, "
+                + $"Last observed: purpleCandidates={lastPurple}, "
+                + $"maxPurplePixelsOnBottomRow={lastPurpleBottomRow}, idleCandidates={lastIdle}, "
                 + $"sampledPixels={lastSampled}, region={lastRegion.Width}x{lastRegion.Height}, "
                 + $"lastState={lastState}.");
         }
@@ -258,10 +283,10 @@ public sealed class ReadWriteToolbar : RwPageBase
     }
 
     /// <summary>
-    /// Waits until the Play button icon is red (actively reading).
+    /// Waits until the Play button's purple indicator shows active reading.
     /// </summary>
-    public bool WaitUntilPlayIsRed(TimeSpan? timeout = null) =>
-        WaitUntilPlayVisualState(PlayButtonVisualState.Red, timeout);
+    public bool WaitUntilPlayIsPurple(TimeSpan? timeout = null) =>
+        WaitUntilPlayVisualState(PlayButtonVisualState.Purple, timeout);
 
     /// <summary>
     /// Waits until the Play button icon has returned to its idle black/dark state.

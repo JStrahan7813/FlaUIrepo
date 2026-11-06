@@ -6,7 +6,7 @@ using RW.Desktop.E2E.PageObjects.Internal;
 namespace RW.Desktop.E2E.Tests.Smoke;
 
 /// <summary>
-/// Verifies Read&amp;Write speech playback in Google Chrome: Play turns red while speech
+/// Verifies Read&amp;Write speech playback in Google Chrome: Play shows purple while speech
 /// is active and returns to its idle dark state after either Stop or natural completion.
 /// The natural-completion scenario also verifies the visible two-color speech highlight
 /// on the Chrome page.
@@ -21,8 +21,8 @@ namespace RW.Desktop.E2E.Tests.Smoke;
 /// </para>
 /// <para>
 /// Playback state is determined by the Play button's visual color: <em>black</em> means
-/// idle/stopped, <em>red</em> means actively reading. Two independent scenarios are
-/// covered: an explicit Stop (red to black) and natural completion (red to black
+/// idle/stopped, <em>purple</em> means actively reading. Two independent scenarios are
+/// covered: an explicit Stop (purple to black) and natural completion (purple to black
 /// without any transport control).
 /// </para>
 /// </remarks>
@@ -120,10 +120,10 @@ public sealed class ChromeSpeechHighlightTests : RwSharedReadAndWriteTestBase
     }
 
     /// <summary>
-    /// Verifies that speech playback in Chrome completes naturally (without clicking Stop) and that the Play button returns from red to black after the passage is read aloud. The test also confirms that the Play button remains red for at least 5 seconds during active playback.
+    /// Verifies that speech playback in Chrome completes naturally (without clicking Stop) and that the Play button returns from purple to black after the passage is read aloud. The test also confirms that the Play button remains purple for at least 5 seconds during active playback.
     /// </summary>
     [Test]
-    public async Task Chrome_PlaySpeech_CompletesNaturally_ReturnsPlayButtonFromRedToBlack()
+    public async Task Chrome_PlaySpeech_CompletesNaturally_ReturnsPlayButtonFromPurpleToBlack()
     {
         var pageServer = new LocalhostTestPageServer(BuildSpeechTestPage());
 
@@ -147,19 +147,25 @@ public sealed class ChromeSpeechHighlightTests : RwSharedReadAndWriteTestBase
                 "Click Play on the Read&Write toolbar",
                 () => toolbar.ClickPlay());
 
-            Evidence.Step("Confirm Play turns red", () =>
+            Evidence.Step("Capture Play button during speech", () =>
+            {
+                Thread.Sleep(TimeSpan.FromSeconds(1));
+                toolbar.CapturePlayButton("Play button during active speech");
+            });
+
+            Evidence.Step("Confirm Play shows purple", () =>
             {
                 Assert.That(
-                    toolbar.WaitUntilPlayIsRed(PlaybackStateTimeout),
+                    toolbar.WaitUntilPlayIsPurple(PlaybackStateTimeout),
                     Is.True,
-                    "Play button did not turn red after Play was clicked.");
+                    "Play button did not show purple after Play was clicked.");
             });
 
             var playbackTimer = System.Diagnostics.Stopwatch.StartNew();
             TestContext.WriteLine(
-                "[RW_E2E] Playback RED confirmed; minimum-duration timer started.");
+                "[RW_E2E] Playback PURPLE confirmed; minimum-duration timer started.");
 
-            // Capture once just after RED is confirmed, while the speech highlight is visible.
+            // Capture once just after PURPLE is confirmed, while the speech highlight is visible.
             // The image request runs later, after speech has completed.
             var visionFramePath = AiEyes.CaptureRegionOnly(
                 chromeWindow.BoundingRectangle,
@@ -190,18 +196,18 @@ public sealed class ChromeSpeechHighlightTests : RwSharedReadAndWriteTestBase
 
                     var elapsed = playbackTimer.Elapsed;
 
-                    if (state == ReadWriteToolbar.PlayButtonVisualState.Red)
+                    if (state == ReadWriteToolbar.PlayButtonVisualState.Purple)
                     {
                         unknownSince = null;
 
                         TestContext.WriteLine(
-                            $"[RW_E2E] Play RED at {elapsed.TotalSeconds:0.0}s.");
+                            $"[RW_E2E] Play PURPLE at {elapsed.TotalSeconds:0.0}s.");
 
                         if (elapsed >= MinimumActivePlaybackDuration)
                         {
                             TestContext.WriteLine(
                                 $"[RW_E2E] Minimum active playback confirmed: "
-                                + $"RED observed at {elapsed.TotalSeconds:0.0}s.");
+                                + $"PURPLE observed at {elapsed.TotalSeconds:0.0}s.");
                             break;
                         }
                     }
@@ -211,9 +217,9 @@ public sealed class ChromeSpeechHighlightTests : RwSharedReadAndWriteTestBase
                         {
                             Assert.Fail(
                                 $"Speech completed too early. "
-                                + $"Play returned from red to black after "
+                                + $"Play returned from purple to black after "
                                 + $"{elapsed.TotalSeconds:0.0}s; "
-                                + $"RED must remain active for at least "
+                                + $"PURPLE must remain active for at least "
                                 + $"{MinimumActivePlaybackDuration.TotalSeconds:0.0}s.");
                         }
 
@@ -242,7 +248,7 @@ public sealed class ChromeSpeechHighlightTests : RwSharedReadAndWriteTestBase
                 Assert.That(
                     toolbar.WaitUntilPlayIsBlack(RwConfiguration.SpeechTimeout),
                     Is.True,
-                    $"Play button did not return from red to black after "
+                    $"Play button did not return from purple to black after "
                     + $"natural speech completion within "
                     + $"{RwConfiguration.SpeechTimeout.TotalSeconds:0}s.");
             });
@@ -257,7 +263,7 @@ public sealed class ChromeSpeechHighlightTests : RwSharedReadAndWriteTestBase
 
             TestContext.WriteLine(
                 $"[RW_E2E] Playback lifecycle confirmed: "
-                + $"BLACK -> RED -> RED >= "
+                + $"BLACK -> PURPLE -> PURPLE >= "
                 + $"{MinimumActivePlaybackDuration.TotalSeconds:0}s "
                 + "-> natural BLACK.");
 
