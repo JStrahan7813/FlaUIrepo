@@ -422,30 +422,49 @@ public sealed class AppManager : IDisposable
     {
         var dialogs = Retry.WhileNull(() =>
         {
-            var found = app.GetAllTopLevelWindows(Automation)
-                .SelectMany(window => window.FindAllDescendants(cf => cf.ByClassName("RootView")))
-                .Where(element => element.Properties.AriaRole.ValueOrDefault == "alert"
-                    && element.FindFirstDescendant(cf => cf.ByClassName("BubbleDialogModelHostContentsView")) is not null)
-                .ToArray();
+            var found = FindChromeRestoreDialogs(app);
             return found.Length > 0 ? found : null;
         }, TimeSpan.FromSeconds(2), RwConfiguration.ShortUiPoll).Result;
         if (dialogs is null)
             return;
 
-        foreach (var dialog in dialogs)
-            Evidence.Step("Close Chrome restore alert", () =>
+        Evidence.Step("Close Chrome restore alert", () =>
+        {
+            foreach (var dialog in dialogs)
             {
                 var frame = dialog.FindFirstDescendant(cf => cf.ByClassName("BubbleFrameView"));
                 var close = frame?.FindFirstChild(cf =>
                     cf.ByControlType(ControlType.Button).And(cf.ByClassName("ImageButton")))
                     ?? throw new InvalidOperationException("Chrome Restore pages dialog was found, but its Close button was not.");
-                var invoke = close.Patterns.Invoke.PatternOrDefault;
-                if (invoke is not null)
-                    invoke.Invoke();
-                else
-                    close.AsButton().Click();
-            });
+                close.AsButton().Click();
+            }
+
+            var dismissed = Retry.WhileFalse(
+                () => FindChromeRestoreDialogs(app).Length == 0,
+                TimeSpan.FromSeconds(2),
+                RwConfiguration.ShortUiPoll).Result;
+
+            if (!dismissed)
+            {
+                FlaUI.Core.Input.Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+                dismissed = Retry.WhileFalse(
+                    () => FindChromeRestoreDialogs(app).Length == 0,
+                    TimeSpan.FromSeconds(2),
+                    RwConfiguration.ShortUiPoll).Result;
+            }
+
+            if (!dismissed)
+                throw new InvalidOperationException(
+                    "Chrome Restore pages dialog remained open after clicking Close and pressing Escape.");
+        });
     }
+
+    private AutomationElement[] FindChromeRestoreDialogs(Application app) =>
+        app.GetAllTopLevelWindows(Automation)
+            .SelectMany(window => window.FindAllDescendants(cf => cf.ByClassName("RootView")))
+            .Where(element => element.Properties.AriaRole.ValueOrDefault == "alert"
+                && element.FindFirstDescendant(cf => cf.ByClassName("BubbleDialogModelHostContentsView")) is not null)
+            .ToArray();
 
     private static Application? TryAttachChromeWithMainWindow(HashSet<int>? existingPids = null)
     {
